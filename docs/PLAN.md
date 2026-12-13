@@ -25,7 +25,7 @@ Hackathon and competition teammate finder for students (hackathons, Gemastik, PK
 ## Todo
 
 - [x] Project scaffold, tooling, CI, Docker
-- [ ] Design CDM and PDM in RedGate, export diagrams + SQL to `docs/`
+- [x] Design CDM and PDM in RedGate, export diagrams + SQL to `docs/`
 - [ ] Lock in EF Core entities and initial schema migration
 - [ ] Feature implementation and integration tests
 - [ ] Responsive check (phone, tablet, laptop)

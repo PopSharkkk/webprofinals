@@ -21,6 +21,34 @@ Built with ASP.NET Core MVC for EF234301 Web Programming (D) Finals, Informatics
 | Styling  | Tailwind CSS                                  | 4       |
 | Tests    | xUnit + `WebApplicationFactory`               | 2.9     |
 
+## Database design
+
+The data models and generated SQLite DDL are in [`docs/`](docs):
+
+- Conceptual data model: [`docs/CDM.png`](docs/CDM.png)
+- Physical data model: [`docs/PDM.png`](docs/PDM.png)
+- DDL: [`docs/TeamUp_PDM_create.sql`](docs/TeamUp_PDM_create.sql)
+
+| Table              | Holds                                                         |
+| ------------------ | ------------------------------------------------------------- |
+| `users`            | Accounts: username, email, password hash, last login          |
+| `student_profiles` | Student info: full name, NRP, major, batch, bio, links        |
+| `skills`           | Reusable skill tags (`engineering`, `design`, `data_ai`, etc.) |
+| `student_skills`   | Skills per student with proficiency level                     |
+| `project_posts`    | Competition/project posts (hackathon, Gemastik, PKM, course)  |
+| `open_roles`       | Role slots per post with required slot count and status       |
+| `role_skills`      | Required skill tags per open role                             |
+| `join_requests`    | Applications to an open role (`pending`, `accepted`, etc.)    |
+| `bookmarks`        | Saved posts per user                                          |
+
+### Conceptual Data Model (CDM)
+
+![Conceptual Data Model](docs/CDM.png)
+
+### Physical Data Model (PDM)
+
+![Physical Data Model](docs/PDM.png)
+
 ## Running locally
 
 With Docker:

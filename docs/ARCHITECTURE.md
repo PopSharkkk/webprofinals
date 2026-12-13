@@ -20,21 +20,27 @@ Rules that keep parallel work conflict-free:
 
 `Controller` (HTTP binding, auth attributes) -> `Service` (validation, business rules, ownership checks) -> `AppDbContext` (SQLite) -> `ViewModel` -> `Razor View`.
 
-## Database schema (draft — pending RedGate CDM/PDM)
+## Database schema
 
-Commit 1 wires up SQLite (`PRAGMA foreign_keys = ON`) and `IdentityDbContext<ApplicationUser>` without locking in domain tables or migrations.
+The schema is defined in [`CDM.png`](CDM.png), [`PDM.png`](PDM.png), and [`TeamUp_PDM_create.sql`](TeamUp_PDM_create.sql). EF Core entities and the initial schema migration will be aligned to this PDM next.
 
-Planned entities to be finalized from the RedGate CDM/PDM export (`docs/CDM.png`, `docs/PDM.png`, and SQL DDL):
+| Table              | Holds                                                                 |
+| ------------------ | --------------------------------------------------------------------- |
+| `users`            | Account credentials, email, last login timestamp                      |
+| `student_profiles` | One-to-one student profile: full name, NRP, major, batch, bio, links  |
+| `skills`           | Shared skill tag catalog (`engineering`, `design`, `data_ai`, etc.)   |
+| `student_skills`   | Join table linking `student_profiles` and `skills` with `proficiency` |
+| `project_posts`    | Competition/project listings owned by a user                          |
+| `open_roles`       | Role slots per post with `slot_count` and recruitment `status`        |
+| `role_skills`      | Join table linking `open_roles` and required `skills`                 |
+| `join_requests`    | Applications to a specific `open_role` with pitch message and status  |
+| `bookmarks`        | Saved `project_posts` per user                                        |
 
-- `AspNetUsers` (ASP.NET Core Identity accounts)
-- `StudentProfiles`, `Skills`, `StudentSkills`
-- `ProjectPosts`, `OpenRoles`, `JoinRequests`, `Bookmarks`
+Integrity rules enforced in SQLite:
 
-Target integrity rules to enforce in SQLite once the PDM is finalized:
-
-- Foreign keys with appropriate `ON DELETE CASCADE` rules.
-- Unique indexes for deduplicated skills, bookmarks, and active join requests per role.
-- Check constraints for positive role slot counts and valid status values.
+- `PRAGMA foreign_keys = ON` on every connection, with `ON DELETE CASCADE` on all 11 foreign keys.
+- `CHECK` constraints on non-blank text fields, `batch_year` range (`2000..2100`), `is_open_to_team IN (0, 1)`, `slot_count > 0`, `deadline_date` ISO format, and valid enum values for `category`, `proficiency`, and `status`.
+- Unique indexes on `users` (`ux_users_username`, `ux_users_email`), `student_profiles` (`ux_student_profiles_user`, `ux_student_profiles_nrp WHERE nrp IS NOT NULL`), `skills` (`ux_skills_name`), and `join_requests` (`ux_join_requests_active WHERE status IN ('pending', 'accepted')`).
 
 ## Access control
 
