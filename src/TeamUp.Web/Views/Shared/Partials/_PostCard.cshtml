@@ -1,0 +1,174 @@
+@model PostCardViewModel
+@{
+  string returnUrl = $"{Context.Request.Path}{Context.Request.QueryString}";
+  int remainingTotal = Math.Max(0, Model.TotalSlots - Model.FilledSlots);
+  bool isOpen = string.Equals(Model.Status, "open", StringComparison.OrdinalIgnoreCase);
+
+  IReadOnlyList<OpenRoleViewModel> visibleRoles = Model.OpenRoles.Take(3).ToList();
+  int hiddenRolesCount = Math.Max(0, Model.OpenRoles.Count - visibleRoles.Count);
+
+  IReadOnlyList<SkillBadgeViewModel> visibleSkills = Model.Skills.Take(5).ToList();
+  int hiddenSkillsCount = Math.Max(0, Model.Skills.Count - visibleSkills.Count);
+
+  string ownerMeta = (Model.OwnerMajor, Model.OwnerBatchYear) switch
+  {
+    ({ Length: > 0 } major, int batch) => $"{major} '{(batch % 100).ToString("D2", System.Globalization.CultureInfo.InvariantCulture)}",
+    ({ Length: > 0 } major, null) => major,
+    (_, int batch) => $"Batch {batch.ToString(System.Globalization.CultureInfo.InvariantCulture)}",
+    _ => "Student Lead"
+  };
+}
+
+<article class="cal-card-interactive group flex h-full flex-col p-5 sm:p-6">
+  <!-- Top meta row: category + deadline + bookmark -->
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <div class="flex min-w-0 flex-wrap items-center gap-1.5">
+      <span class="cal-badge cal-badge-neutral">@Model.CategoryLabel</span>
+      @if (!isOpen)
+      {
+        <partial name="Partials/_StatusBadge" model="Model.Status" />
+      }
+    </div>
+
+    <div class="ml-auto flex shrink-0 items-center gap-1.5">
+      @if (!string.IsNullOrWhiteSpace(Model.DeadlineLabel))
+      {
+        <span class="cal-mono inline-flex items-center gap-1 rounded-full border border-cal-border bg-cal-surface-subtle px-2.5 py-1 text-[11px] font-medium text-cal-ink-secondary" title="@(Model.DeadlineDate?.ToString("dd MMM yyyy", System.Globalization.CultureInfo.InvariantCulture) ?? Model.DeadlineLabel)">
+          <svg class="h-3 w-3 text-cal-ink-muted" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <rect x="2" y="3" width="12" height="11" rx="2" stroke="currentColor" stroke-width="1.35" />
+            <path d="M5 1.75V4M11 1.75V4M2 6.5H14" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" />
+          </svg>
+          <span>@Model.DeadlineLabel</span>
+        </span>
+      }
+
+      <form
+        asp-controller="Posts"
+        asp-action="ToggleBookmark"
+        asp-route-id="@Model.Id"
+        method="post"
+        class="inline-flex">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="returnUrl" value="@returnUrl" />
+        <button
+          type="submit"
+          aria-pressed="@(Model.IsBookmarked ? "true" : "false")"
+          aria-label="@(Model.IsBookmarked ? $"Remove {Model.Title} from bookmarks" : $"Bookmark {Model.Title}")"
+          title="@(Model.IsBookmarked ? "Saved to bookmarks" : "Save squad")"
+          class="inline-flex h-8 w-8 items-center justify-center rounded-full border transition-colors @(Model.IsBookmarked ? "border-cal-cta bg-cal-cta text-cal-cta-fg" : "border-cal-border bg-cal-surface text-cal-ink-muted hover:border-cal-border-strong hover:bg-cal-surface-subtle hover:text-cal-ink")">
+          @if (Model.IsBookmarked)
+          {
+            <svg class="h-3.5 w-3.5" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+              <path d="M4 2.5A1.5 1.5 0 0 1 5.5 1h5A1.5 1.5 0 0 1 12 2.5v11.78a.5.5 0 0 1-.8.4L8 12.25l-3.2 2.43a.5.5 0 0 1-.8-.4V2.5Z" />
+            </svg>
+          }
+          else
+          {
+            <svg class="h-3.5 w-3.5" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path d="M4.25 2.75A1.25 1.25 0 0 1 5.5 1.5h5a1.25 1.25 0 0 1 1.25 1.25v11.2L8 11.25l-3.75 2.7V2.75Z" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round" />
+            </svg>
+          }
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Event name, title & concise pitch -->
+  <div class="mt-3">
+    @if (!string.IsNullOrWhiteSpace(Model.EventName))
+    {
+      <p class="mb-1 truncate text-xs font-medium text-cal-ink-muted" title="@Model.EventName">
+        @Model.EventName
+      </p>
+    }
+    <h3 class="cal-heading text-lg leading-snug text-cal-ink">
+      <a
+        asp-controller="Posts"
+        asp-action="Details"
+        asp-route-id="@Model.Id"
+        class="rounded-sm decoration-cal-border-strong underline-offset-4 hover:underline">
+        @Model.Title
+      </a>
+    </h3>
+    <p class="mt-1.5 line-clamp-2 text-sm leading-relaxed text-cal-ink-muted">
+      @Model.DescriptionExcerpt
+    </p>
+  </div>
+
+  <!-- Open Role Slot Pills -->
+  @if (visibleRoles.Count > 0)
+  {
+    <div class="mt-4 space-y-2">
+      <div class="flex items-center justify-between text-xs text-cal-ink-muted">
+        <span class="font-medium text-cal-ink-secondary">Open roles</span>
+        <span class="cal-mono">
+          @if (remainingTotal > 0)
+          {
+            <text>@remainingTotal of @Model.TotalSlots slots open</text>
+          }
+          else
+          {
+            <text>@Model.FilledSlots/@Model.TotalSlots filled</text>
+          }
+        </span>
+      </div>
+
+      <div class="flex flex-wrap gap-1.5">
+        @foreach (OpenRoleViewModel role in visibleRoles)
+        {
+          bool roleOpen = string.Equals(role.Status, "open", StringComparison.OrdinalIgnoreCase) && role.RemainingSlots > 0;
+          <span class="inline-flex max-w-full items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs @(roleOpen ? "border-cal-border bg-cal-surface text-cal-ink" : "border-cal-border-subtle bg-cal-surface-subtle text-cal-ink-muted")">
+            <span class="h-1.5 w-1.5 shrink-0 rounded-full @(roleOpen ? "bg-emerald-500" : "bg-neutral-400 dark:bg-neutral-600")" aria-hidden="true"></span>
+            <span class="truncate font-medium">@role.Title</span>
+            <span class="cal-mono shrink-0 text-[11px] text-cal-ink-muted">@role.FilledSlots/@role.SlotCount</span>
+          </span>
+        }
+        @if (hiddenRolesCount > 0)
+        {
+          <span class="cal-mono inline-flex items-center rounded-lg border border-cal-border-subtle bg-cal-surface-subtle px-2 py-1 text-[11px] font-medium text-cal-ink-muted">
+            +@hiddenRolesCount more
+          </span>
+        }
+      </div>
+    </div>
+  }
+
+  <!-- Skill chips -->
+  @if (visibleSkills.Count > 0)
+  {
+    <div class="mt-3.5 flex flex-wrap gap-1.5">
+      @foreach (SkillBadgeViewModel skill in visibleSkills)
+      {
+        <partial name="Partials/_SkillChip" model="skill" />
+      }
+      @if (hiddenSkillsCount > 0)
+      {
+        <span class="cal-mono inline-flex items-center rounded-lg border border-cal-border-subtle bg-cal-surface-subtle px-2 py-0.5 text-[11px] font-medium text-cal-ink-muted">
+          +@hiddenSkillsCount
+        </span>
+      }
+    </div>
+  }
+
+  <!-- Footer: team lead + View squad cue -->
+  <div class="mt-auto flex items-center justify-between gap-3 border-t border-cal-border-subtle pt-4 text-xs">
+    <div class="flex min-w-0 items-center gap-2.5">
+      <span class="cal-avatar h-7 w-7 text-[11px]">@Model.OwnerInitials</span>
+      <div class="min-w-0">
+        <p class="truncate font-medium text-cal-ink">@Model.OwnerName</p>
+        <p class="truncate text-[11px] text-cal-ink-muted">@ownerMeta</p>
+      </div>
+    </div>
+
+    <a
+      asp-controller="Posts"
+      asp-action="Details"
+      asp-route-id="@Model.Id"
+      class="inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium text-cal-ink transition-colors hover:bg-cal-surface-subtle">
+      <span>View squad</span>
+      <svg class="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+        <path d="M3.5 8H12.5M9 4.5L12.5 8L9 11.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
+    </a>
+  </div>
+</article>

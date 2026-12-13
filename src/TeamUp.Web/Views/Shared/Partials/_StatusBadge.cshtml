@@ -1,0 +1,32 @@
+@model string?
+@{
+  string normalized = (Model ?? string.Empty).Trim().ToLowerInvariant();
+
+  (string BadgeClass, string DotClass, string Label, bool ShowDot) resolved = normalized switch
+  {
+    "open" => ("cal-badge-emerald", "bg-emerald-500", "Open", true),
+    "accepted" => ("cal-badge-emerald", "bg-emerald-500", "Accepted", true),
+    "open_to_team" => ("cal-badge-emerald", "bg-emerald-500", "Open to team", true),
+    "pending" => ("cal-badge-amber", "bg-amber-500", "Pending", true),
+    "urgent" => ("cal-badge-amber", "bg-amber-500", "Closing soon", true),
+    "rejected" => ("cal-badge-rose", string.Empty, "Rejected", false),
+    "closed" => ("cal-badge-neutral", string.Empty, "Closed", false),
+    "archived" => ("cal-badge-neutral", string.Empty, "Archived", false),
+    "filled" => ("cal-badge-neutral", string.Empty, "Filled", false),
+    "withdrawn" => ("cal-badge-neutral", string.Empty, "Withdrawn", false),
+    "not_looking" => ("cal-badge-neutral", string.Empty, "Not looking", false),
+    "hackathon" => ("cal-badge-neutral", string.Empty, "Hackathon", false),
+    "gemastik" => ("cal-badge-neutral", string.Empty, "GEMASTIK", false),
+    "pkm" => ("cal-badge-neutral", string.Empty, "PKM", false),
+    "course_project" => ("cal-badge-neutral", string.Empty, "Course Project", false),
+    "other" => ("cal-badge-neutral", string.Empty, "Other", false),
+    _ => ("cal-badge-neutral", string.Empty, string.IsNullOrWhiteSpace(Model) ? "Status" : Model.Replace("_", " ", StringComparison.Ordinal), false)
+  };
+}
+<span class="cal-badge @resolved.BadgeClass">
+  @if (resolved.ShowDot)
+  {
+    <span class="h-1.5 w-1.5 rounded-full @resolved.DotClass" aria-hidden="true"></span>
+  }
+  <span>@resolved.Label</span>
+</span>

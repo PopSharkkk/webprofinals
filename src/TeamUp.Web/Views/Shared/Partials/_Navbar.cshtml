@@ -1,0 +1,230 @@
+@{
+  CurrentUserNavViewModel currentUser =
+    ViewData["CurrentUser"] as CurrentUserNavViewModel ?? CurrentUserNavViewModel.Anonymous;
+
+  string controller = ViewContext.RouteData.Values["controller"]?.ToString() ?? string.Empty;
+  string action = ViewContext.RouteData.Values["action"]?.ToString() ?? string.Empty;
+
+  bool isExploreActive =
+    string.Equals(controller, "Posts", StringComparison.OrdinalIgnoreCase)
+    && !string.Equals(action, "Create", StringComparison.OrdinalIgnoreCase);
+  bool isCreateActive =
+    string.Equals(controller, "Posts", StringComparison.OrdinalIgnoreCase)
+    && string.Equals(action, "Create", StringComparison.OrdinalIgnoreCase);
+  bool isDashboardActive = string.Equals(controller, "Dashboard", StringComparison.OrdinalIgnoreCase);
+  bool isProfileActive = string.Equals(controller, "Profile", StringComparison.OrdinalIgnoreCase);
+}
+
+<header class="cal-navbar sticky top-0 z-40">
+  <div class="cal-container">
+    <div class="flex h-16 items-center justify-between gap-4">
+      <!-- Brand mark + wordmark -->
+      <a
+        asp-controller="Home"
+        asp-action="Index"
+        class="inline-flex shrink-0 items-center gap-2.5 rounded-lg text-cal-ink focus-visible:outline-offset-4">
+        <span class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-cal-cta text-cal-cta-fg shadow-[inset_0_1px_0_rgba(255,255,255,0.18)]" aria-hidden="true">
+          <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none">
+            <rect x="2.5" y="2.5" width="6.25" height="6.25" rx="1.5" fill="currentColor" />
+            <rect x="11.25" y="2.5" width="6.25" height="6.25" rx="1.5" stroke="currentColor" stroke-width="1.75" />
+            <rect x="2.5" y="11.25" width="6.25" height="6.25" rx="1.5" stroke="currentColor" stroke-width="1.75" />
+            <rect x="11.25" y="11.25" width="6.25" height="6.25" rx="1.5" fill="currentColor" />
+          </svg>
+        </span>
+        <span class="cal-heading text-[17px] tracking-tight">TeamUp</span>
+      </a>
+
+      <!-- Centered desktop navigation -->
+      <nav aria-label="Primary navigation" class="hidden items-center gap-1 md:flex">
+        <a
+          asp-controller="Posts"
+          asp-action="Index"
+          aria-current="@(isExploreActive ? "page" : null)"
+          class="cal-nav-link @(isExploreActive ? "cal-nav-link-active" : string.Empty)">
+          Explore
+        </a>
+        <a
+          asp-controller="Dashboard"
+          asp-action="Index"
+          aria-current="@(isDashboardActive ? "page" : null)"
+          class="cal-nav-link @(isDashboardActive ? "cal-nav-link-active" : string.Empty)">
+          <span>Dashboard</span>
+          @if (currentUser.IsAuthenticated && currentUser.PendingIncomingCount > 0)
+          {
+            <span class="cal-mono inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-cal-cta px-1.5 text-[11px] font-semibold text-cal-cta-fg">
+              @currentUser.PendingIncomingCount
+            </span>
+          }
+        </a>
+        <a
+          asp-controller="Profile"
+          asp-action="Index"
+          aria-current="@(isProfileActive ? "page" : null)"
+          class="cal-nav-link @(isProfileActive ? "cal-nav-link-active" : string.Empty)">
+          Profile
+        </a>
+        <a
+          asp-controller="Posts"
+          asp-action="Create"
+          aria-current="@(isCreateActive ? "page" : null)"
+          class="cal-nav-link @(isCreateActive ? "cal-nav-link-active" : string.Empty)">
+          <svg class="h-3.5 w-3.5" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M8 3.25V12.75M3.25 8H12.75" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+          </svg>
+          <span>Post Squad</span>
+        </a>
+      </nav>
+
+      <!-- Right actions: theme toggle + auth / user controls -->
+      <div class="flex items-center gap-2">
+        <button
+          type="button"
+          id="theme-toggle"
+          data-theme-toggle
+          aria-pressed="false"
+          aria-label="Switch to dark mode"
+          class="cal-btn cal-btn-secondary cal-btn-icon h-9 w-9">
+          <svg data-theme-icon="sun" class="hidden h-4 w-4" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <circle cx="10" cy="10" r="3.5" stroke="currentColor" stroke-width="1.6" />
+            <path d="M10 2.5V4.25M10 15.75V17.5M2.5 10H4.25M15.75 10H17.5M4.7 4.7L5.95 5.95M14.05 14.05L15.3 15.3M15.3 4.7L14.05 5.95M5.95 14.05L4.7 15.3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+          </svg>
+          <svg data-theme-icon="moon" class="h-4 w-4" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M16.2 12.6A6.75 6.75 0 0 1 7.4 3.8a6.75 6.75 0 1 0 8.8 8.8Z" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </button>
+
+        @if (currentUser.IsAuthenticated)
+        {
+          <div class="hidden items-center gap-2 md:flex">
+            <a
+              asp-controller="Profile"
+              asp-action="Index"
+              class="inline-flex h-9 items-center gap-2 rounded-full border border-cal-border bg-cal-surface pl-1.5 pr-3 text-sm font-medium text-cal-ink transition-colors hover:border-cal-border-strong hover:bg-cal-surface-subtle">
+              <span class="cal-avatar h-6 w-6 text-[11px]">@currentUser.Initials</span>
+              <span class="max-w-[120px] truncate">@currentUser.FullName</span>
+              @if (currentUser.IsOpenToTeam)
+              {
+                <span class="h-1.5 w-1.5 rounded-full bg-emerald-500" title="Open to team" aria-label="Open to team"></span>
+              }
+            </a>
+            <form asp-controller="Account" asp-action="Logout" method="post" class="inline-flex">
+              @Html.AntiForgeryToken()
+              <button type="submit" class="cal-btn cal-btn-ghost cal-btn-sm">
+                Sign out
+              </button>
+            </form>
+          </div>
+        }
+        else
+        {
+          <div class="hidden items-center gap-2 md:flex">
+            <a asp-controller="Account" asp-action="Login" class="cal-btn cal-btn-ghost cal-btn-sm">
+              Sign in
+            </a>
+            <a asp-controller="Account" asp-action="Register" class="cal-btn cal-btn-primary cal-btn-sm">
+              Get started
+            </a>
+          </div>
+        }
+
+        <!-- Mobile drawer trigger -->
+        <button
+          type="button"
+          data-mobile-nav-toggle
+          aria-expanded="false"
+          aria-controls="mobile-nav-drawer"
+          aria-label="Open navigation menu"
+          class="cal-btn cal-btn-secondary cal-btn-icon h-10 w-10 md:hidden">
+          <svg data-mobile-nav-icon="open" class="h-4 w-4" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M3.5 6H16.5M3.5 10H16.5M3.5 14H16.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+          </svg>
+          <svg data-mobile-nav-icon="close" class="hidden h-4 w-4" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M5 5L15 15M15 5L5 15" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mobile navigation drawer -->
+  <div
+    id="mobile-nav-drawer"
+    data-mobile-nav-drawer
+    hidden
+    class="hidden border-t border-cal-border bg-cal-surface md:hidden">
+    <div class="cal-container space-y-4 py-4">
+      <nav aria-label="Mobile navigation" class="flex flex-col gap-1">
+        <a
+          asp-controller="Posts"
+          asp-action="Index"
+          data-mobile-nav-close
+          aria-current="@(isExploreActive ? "page" : null)"
+          class="flex min-h-[44px] items-center justify-between rounded-xl px-3.5 text-sm font-medium @(isExploreActive ? "bg-cal-surface-subtle text-cal-ink" : "text-cal-ink-secondary hover:bg-cal-surface-subtle hover:text-cal-ink")">
+          <span>Explore Squads</span>
+        </a>
+        <a
+          asp-controller="Dashboard"
+          asp-action="Index"
+          data-mobile-nav-close
+          aria-current="@(isDashboardActive ? "page" : null)"
+          class="flex min-h-[44px] items-center justify-between rounded-xl px-3.5 text-sm font-medium @(isDashboardActive ? "bg-cal-surface-subtle text-cal-ink" : "text-cal-ink-secondary hover:bg-cal-surface-subtle hover:text-cal-ink")">
+          <span>Dashboard</span>
+          @if (currentUser.IsAuthenticated && currentUser.PendingIncomingCount > 0)
+          {
+            <span class="cal-mono inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-cal-cta px-1.5 text-[11px] font-semibold text-cal-cta-fg">
+              @currentUser.PendingIncomingCount
+            </span>
+          }
+        </a>
+        <a
+          asp-controller="Profile"
+          asp-action="Index"
+          data-mobile-nav-close
+          aria-current="@(isProfileActive ? "page" : null)"
+          class="flex min-h-[44px] items-center justify-between rounded-xl px-3.5 text-sm font-medium @(isProfileActive ? "bg-cal-surface-subtle text-cal-ink" : "text-cal-ink-secondary hover:bg-cal-surface-subtle hover:text-cal-ink")">
+          <span>Profile</span>
+        </a>
+        <a
+          asp-controller="Posts"
+          asp-action="Create"
+          data-mobile-nav-close
+          aria-current="@(isCreateActive ? "page" : null)"
+          class="flex min-h-[44px] items-center justify-between rounded-xl px-3.5 text-sm font-medium @(isCreateActive ? "bg-cal-surface-subtle text-cal-ink" : "text-cal-ink-secondary hover:bg-cal-surface-subtle hover:text-cal-ink")">
+          <span>+ Post a Squad</span>
+        </a>
+      </nav>
+
+      <div class="border-t border-cal-border-subtle pt-4">
+        @if (currentUser.IsAuthenticated)
+        {
+          <div class="mb-3 flex items-center gap-3 rounded-xl border border-cal-border bg-cal-surface-subtle px-3.5 py-2.5">
+            <span class="cal-avatar h-9 w-9 text-xs">@currentUser.Initials</span>
+            <div class="min-w-0 flex-1">
+              <p class="truncate text-sm font-semibold text-cal-ink">@currentUser.FullName</p>
+              <p class="cal-mono truncate text-xs text-cal-ink-muted">
+                @($"@{currentUser.Username}")@(!string.IsNullOrWhiteSpace(currentUser.Nrp) ? $" · {currentUser.Nrp}" : string.Empty)
+              </p>
+            </div>
+          </div>
+          <form asp-controller="Account" asp-action="Logout" method="post">
+            @Html.AntiForgeryToken()
+            <button type="submit" class="cal-btn cal-btn-secondary w-full">
+              Sign out
+            </button>
+          </form>
+        }
+        else
+        {
+          <div class="grid grid-cols-2 gap-2.5">
+            <a asp-controller="Account" asp-action="Login" data-mobile-nav-close class="cal-btn cal-btn-secondary w-full">
+              Sign in
+            </a>
+            <a asp-controller="Account" asp-action="Register" data-mobile-nav-close class="cal-btn cal-btn-primary w-full">
+              Get started
+            </a>
+          </div>
+        }
+      </div>
+    </div>
+  </div>
+</header>

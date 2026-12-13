@@ -1,43 +1,65 @@
+@{
+  string? pageTitle = ViewData["Title"] as string;
+  string fullTitle = string.IsNullOrWhiteSpace(pageTitle)
+    ? "TeamUp - Competition Squad Finder"
+    : $"{pageTitle} - TeamUp";
+  bool isFullBleed = ViewData["FullBleed"] is bool fullBleed && fullBleed;
+}
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>@ViewData["Title"] - TeamUp</title>
+  <title>@fullTitle</title>
+  <meta name="description" content="Find hackathon, GEMASTIK, PKM, and course project teammates with clear open role slots." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
   <script>
     (function () {
-      const saved = localStorage.getItem("theme");
-      const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-      if (saved === "dark" || (!saved && prefersDark)) {
-        document.documentElement.classList.add("dark");
+      try {
+        const saved = localStorage.getItem("theme");
+        const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        if (saved === "dark" || (!saved && prefersDark)) {
+          document.documentElement.classList.add("dark");
+        } else {
+          document.documentElement.classList.remove("dark");
+        }
+      } catch (_) {
+        // Fallback cleanly to light theme when storage is unavailable.
       }
     })();
   </script>
   <link rel="stylesheet" href="~/css/app.css" asp-append-version="true" />
+  @await RenderSectionAsync("Head", required: false)
 </head>
-<body class="min-h-screen bg-slate-50 text-slate-900 antialiased transition-colors dark:bg-slate-950 dark:text-slate-100">
-  <header class="border-b border-slate-200 bg-white/80 backdrop-blur dark:border-slate-800 dark:bg-slate-900/80">
-    <div class="mx-auto flex max-w-5xl items-center justify-between px-4 py-3 sm:px-6">
-      <a asp-controller="Home" asp-action="Index" class="text-lg font-semibold tracking-tight text-slate-900 dark:text-white">
-        TeamUp
-      </a>
-      <button
-        type="button"
-        id="theme-toggle"
-        class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800">
-        Toggle theme
-      </button>
-    </div>
-  </header>
+<body class="flex min-h-screen flex-col bg-cal-canvas text-cal-ink antialiased">
+  <a
+    href="#main-content"
+    class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-cal-cta focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-cal-cta-fg">
+    Skip to main content
+  </a>
 
-  <main class="mx-auto max-w-5xl px-4 py-10 sm:px-6">
-    @RenderBody()
+  <partial name="Partials/_Navbar" />
+  <partial name="Partials/_Toast" />
+
+  <main id="main-content" class="flex-1">
+    @if (isFullBleed)
+    {
+      @RenderBody()
+    }
+    else
+    {
+      <div class="cal-container py-8 sm:py-10">
+        @RenderBody()
+      </div>
+    }
   </main>
 
-  <footer class="border-t border-slate-200 py-6 text-center text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
-    TeamUp &middot; EF234301 Web Programming (D) Finals
-  </footer>
+  <partial name="Partials/_Footer" />
 
   <script src="~/js/theme.js" asp-append-version="true"></script>
+  <script src="~/js/ui.js" asp-append-version="true"></script>
+  @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

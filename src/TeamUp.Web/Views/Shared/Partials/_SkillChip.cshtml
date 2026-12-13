@@ -1,0 +1,37 @@
+@model SkillBadgeViewModel
+@{
+  string categoryKey = (Model.Category ?? "other").Trim().ToLowerInvariant();
+  string categoryClass = categoryKey switch
+  {
+    "engineering" => "cal-chip-engineering",
+    "design" => "cal-chip-design",
+    "data_ai" => "cal-chip-data_ai",
+    "business" => "cal-chip-business",
+    _ => "cal-chip-other"
+  };
+
+  string? proficiencyKey = string.IsNullOrWhiteSpace(Model.Proficiency)
+    ? null
+    : Model.Proficiency.Trim().ToLowerInvariant();
+
+  (string Label, int Level)? proficiencyMeta = proficiencyKey switch
+  {
+    "beginner" => ("Beginner", 1),
+    "intermediate" => ("Intermediate", 2),
+    "advanced" => ("Advanced", 3),
+    _ => null
+  };
+}
+<span class="cal-chip @categoryClass" title="@(proficiencyMeta is not null ? $"{Model.Name} ({proficiencyMeta.Value.Label})" : Model.Name)">
+  <span>@Model.Name</span>
+  @if (proficiencyMeta is not null)
+  {
+    <span class="inline-flex items-center gap-0.5 pl-0.5" aria-label="@proficiencyMeta.Value.Label proficiency">
+      @for (int bar = 1; bar <= 3; bar++)
+      {
+        bool filled = bar <= proficiencyMeta.Value.Level;
+        <span class="h-1.5 w-1.5 rounded-full @(filled ? "bg-current opacity-85" : "bg-current opacity-20")" aria-hidden="true"></span>
+      }
+    </span>
+  }
+</span>

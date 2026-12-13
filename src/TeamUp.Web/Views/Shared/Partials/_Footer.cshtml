@@ -1,0 +1,35 @@
+<footer class="mt-16 border-t border-cal-border bg-cal-surface">
+  <div class="cal-container py-10">
+    <div class="flex flex-col gap-8 md:flex-row md:items-center md:justify-between">
+      <div class="space-y-2.5">
+        <a asp-controller="Home" asp-action="Index" class="inline-flex items-center gap-2.5 text-cal-ink">
+          <span class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-cal-cta text-cal-cta-fg" aria-hidden="true">
+            <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none">
+              <rect x="2.5" y="2.5" width="6.25" height="6.25" rx="1.5" fill="currentColor" />
+              <rect x="11.25" y="2.5" width="6.25" height="6.25" rx="1.5" stroke="currentColor" stroke-width="1.75" />
+              <rect x="2.5" y="11.25" width="6.25" height="6.25" rx="1.5" stroke="currentColor" stroke-width="1.75" />
+              <rect x="11.25" y="11.25" width="6.25" height="6.25" rx="1.5" fill="currentColor" />
+            </svg>
+          </span>
+          <span class="cal-heading text-base tracking-tight">TeamUp</span>
+        </a>
+        <p class="max-w-md text-sm text-cal-ink-muted">
+          Role-based competition and project squad finder for students across hackathons, GEMASTIK, PKM, and coursework.
+        </p>
+      </div>
+
+      <nav aria-label="Footer navigation" class="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-cal-ink-muted">
+        <a asp-controller="Posts" asp-action="Index" class="transition-colors hover:text-cal-ink">Explore Squads</a>
+        <a asp-controller="Posts" asp-action="Create" class="transition-colors hover:text-cal-ink">Post a Squad</a>
+        <a asp-controller="Dashboard" asp-action="Index" class="transition-colors hover:text-cal-ink">Dashboard</a>
+        <a asp-controller="Profile" asp-action="Index" class="transition-colors hover:text-cal-ink">Profile</a>
+        <a asp-controller="Account" asp-action="Login" class="transition-colors hover:text-cal-ink">Sign in</a>
+      </nav>
+    </div>
+
+    <div class="mt-8 flex flex-col gap-2 border-t border-cal-border-subtle pt-6 text-xs text-cal-ink-muted sm:flex-row sm:items-center sm:justify-between">
+      <p>TeamUp &middot; EF234301 Web Programming (D) Finals</p>
+      <p class="cal-mono">ITS Surabaya &middot; ASP.NET Core MVC</p>
+    </div>
+  </div>
+</footer>
