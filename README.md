@@ -1,0 +1,72 @@
+# TeamUp
+
+A teammate finder for students looking for partners in hackathons, Gemastik, PKM, or course projects based on skills and open roles.
+
+Built with ASP.NET Core MVC for EF234301 Web Programming (D) Finals, Informatics, Institut Teknologi Sepuluh Nopember.
+
+## Team
+
+| NRP        | Name                           | Focus    | GitHub                                                       |
+| ---------- | ------------------------------ | -------- | ------------------------------------------------------------ |
+| 5025251024 | Rinaltra Nabasa Simanungkalit  | Frontend | [PopSharkkk](https://github.com/PopSharkkk)                  |
+| 5025251098 | Wistara Banyu Kayana           | Backend  | [wistarabanyukayana](https://github.com/wistarabanyukayana) |
+
+## Tech stack
+
+| Layer    | Technology                                    | Version |
+| -------- | --------------------------------------------- | ------- |
+| Runtime  | .NET / ASP.NET Core MVC (Razor Views)         | 10      |
+| Auth     | ASP.NET Core Identity (cookie authentication) | 10      |
+| Database | SQLite via Entity Framework Core              | 10      |
+| Styling  | Tailwind CSS                                  | 4       |
+| Tests    | xUnit + `WebApplicationFactory`               | 2.9     |
+
+## Running locally
+
+With Docker:
+
+```bash
+git clone https://github.com/PopSharkkk/webpro-finals.git
+cd webpro-finals
+docker compose up --build
+```
+
+Open http://localhost:8080. The SQLite file is stored in the `teamup-data` volume.
+
+Without Docker (needs .NET 10 SDK and Node 24):
+
+```bash
+npm ci
+npm run build:css
+dotnet run --project src/TeamUp.Web
+```
+
+For frontend work with CSS live reload, run `npm run watch:css` in one terminal and `dotnet watch --project src/TeamUp.Web` in another.
+
+Set `DB_PATH` to change where the SQLite database file is stored (defaults to `data/teamup.db`).
+
+## Checks and tests
+
+```bash
+scripts/ci.sh                       # format check, CSS build, compile, xUnit tests
+scripts/smoke.sh http://localhost:8080
+```
+
+GitHub Actions runs `scripts/ci.sh` on every push to `main` and on every pull request.
+
+## Project structure
+
+```text
+src/TeamUp.Web/
+  Domain/           [Backend]  Entities (expanded once CDM/PDM is finalized)
+  Data/             [Backend]  AppDbContext, SQLite config, seeder
+  Services/         [Backend]  Business rules, validation, ownership checks
+  Controllers/      [Backend]  HTTP controllers
+  ViewModels/       [Contract] Shared models passed from Controllers to Views
+  Views/            [Frontend] Razor pages and reusable partials
+  Styles/           [Frontend] Tailwind CSS v4 source
+  wwwroot/          [Frontend] Static assets (compiled app.css is gitignored)
+tests/              [Backend]  xUnit integration and unit tests
+scripts/            CI and smoke test scripts
+docs/               Architecture notes, plan, and data models
+```

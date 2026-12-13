@@ -1,0 +1,11 @@
+services:
+  app:
+    build: .
+    ports:
+      - "8080:8080"
+    volumes:
+      - teamup-data:/data
+    restart: unless-stopped
+
+volumes:
+  teamup-data:

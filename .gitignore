@@ -1,0 +1,14 @@
+bin/
+obj/
+.vs/
+.idea/
+*.user
+*.suo
+TestResults/
+node_modules/
+src/TeamUp.Web/wwwroot/css/app.css
+data/
+*.db
+*.db-shm
+*.db-wal
+.env

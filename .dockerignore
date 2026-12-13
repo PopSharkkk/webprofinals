@@ -1,0 +1,13 @@
+.git
+.github
+docs
+tests
+scripts
+node_modules
+**/bin
+**/obj
+data
+*.db
+*.db-shm
+*.db-wal
+src/TeamUp.Web/wwwroot/css/app.css
