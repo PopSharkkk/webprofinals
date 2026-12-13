@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using TeamUp.Web.Data;
 using TeamUp.Web.Domain;
+using TeamUp.Web.Services;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
@@ -41,6 +42,8 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.LoginPath = "/Account/Login";
 });
 
+// TODO(Backend): Replace FrontendMockDataService singleton with scoped EF Core services backed by AppDbContext.
+builder.Services.AddSingleton<FrontendMockDataService>();
 builder.Services.AddControllersWithViews();
 
 WebApplication app = builder.Build();

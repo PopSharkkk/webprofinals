@@ -1,20 +1,16 @@
 using Microsoft.AspNetCore.Mvc;
+using TeamUp.Web.Services;
 using TeamUp.Web.ViewModels;
 
 namespace TeamUp.Web.Controllers;
 
-public sealed class HomeController : Controller
+public sealed class HomeController(FrontendMockDataService mockData) : TeamUpControllerBase(mockData)
 {
-    private static readonly string[] SampleSkillTags = ["C#", "UI/UX", "ML", "Pitching"];
-
+    // TODO(Backend): Replace with EF Core query service for landing stats and featured squads.
     [HttpGet("/")]
     public IActionResult Index()
     {
-        HomeViewModel model = new(
-            Title: "TeamUp",
-            Subtitle: "Find teammates for hackathons, Gemastik, PKM, and course projects.",
-            SampleTags: SampleSkillTags);
-
+        HomeViewModel model = MockData.GetHomeViewModel(CurrentUserId);
         return View(model);
     }
 }
