@@ -1,25 +1,604 @@
 @model HomeViewModel
 @{
-    ViewData["Title"] = "Home";
+  ViewData["Title"] = "Home";
+  ViewData["FullBleed"] = true;
+
+  CurrentUserNavViewModel currentUser =
+    ViewData["CurrentUser"] as CurrentUserNavViewModel ?? CurrentUserNavViewModel.Anonymous;
+
+  PostCardViewModel? spotlight = Model.SpotlightSquad ?? Model.FeaturedPosts.FirstOrDefault();
+  IReadOnlyList<OpenRoleViewModel> spotlightRoles = spotlight is not null
+    ? spotlight.OpenRoles.Take(3).ToList()
+    : Array.Empty<OpenRoleViewModel>();
+
+  IReadOnlyList<string> competitionTracks = Model.CompetitionTracks.Count > 0
+    ? Model.CompetitionTracks
+    : new[] { "GEMASTIK", "PKM", "COMPFEST", "SCHEMATICS", "GARUDA HACKS", "COURSE FINALS" };
+
+  string spotlightOwnerMeta = spotlight is null
+    ? "Informatics '25"
+    : (spotlight.OwnerMajor, spotlight.OwnerBatchYear) switch
+    {
+      ({ Length: > 0 } major, int batch) => $"{major} '{(batch % 100).ToString("D2", System.Globalization.CultureInfo.InvariantCulture)}",
+      ({ Length: > 0 } major, null) => major,
+      (_, int batch) => $"Batch {batch.ToString(System.Globalization.CultureInfo.InvariantCulture)}",
+      _ => "Squad Lead"
+    };
 }
 
-<section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-8">
-  <p class="text-xs font-medium uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
-    Hackathon &amp; Competition Teammate Finder
-  </p>
-  <h1 class="mt-2 text-2xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-3xl">
-    @Model.Title
-  </h1>
-  <p class="mt-2 max-w-2xl text-sm text-slate-600 dark:text-slate-300 sm:text-base">
-    @Model.Subtitle
-  </p>
+<!-- Hero Section: Architectural Cal.com Grid Frame -->
+<section class="bg-cal-grid relative border-b border-cal-border">
+  <div class="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-cal-canvas to-transparent" aria-hidden="true"></div>
 
-  <div class="mt-6 flex flex-wrap gap-2">
-    @foreach (string tag in Model.SampleTags)
-    {
-      <span class="inline-flex items-center rounded-full border border-slate-200 bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
-        @tag
-      </span>
-    }
+  <div class="cal-container relative py-14 sm:py-20 lg:py-24">
+    <div class="grid grid-cols-1 items-center gap-12 lg:grid-cols-12 lg:gap-10">
+      <!-- Left Hero Copy -->
+      <div class="lg:col-span-6">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="cal-eyebrow">
+            <span class="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true"></span>
+            <span>Built for ITS Competitions &amp; Hackathons</span>
+          </span>
+          <span class="cal-mono inline-flex items-center rounded-full border border-cal-border bg-cal-surface px-2.5 py-1 text-[11px] font-medium text-cal-ink-muted">
+            @Model.Title
+          </span>
+        </div>
+
+        <h1 class="cal-heading mt-6 text-4xl leading-[1.05] tracking-[-0.035em] text-cal-ink sm:text-5xl lg:text-[3.35rem]">
+          The better way to build your winning team.
+        </h1>
+
+        <p class="mt-5 max-w-xl text-base leading-relaxed text-cal-ink-muted sm:text-lg">
+          @Model.Subtitle
+        </p>
+
+        <!-- Primary & Secondary Pill CTAs -->
+        <div class="mt-8 flex flex-wrap items-center gap-3">
+          <a asp-controller="Posts" asp-action="Index" class="cal-btn cal-btn-primary cal-btn-lg">
+            <span>Explore open squads</span>
+            <svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path d="M3.5 8H12.5M9 4.5L12.5 8L9 11.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </a>
+          <a asp-controller="Posts" asp-action="Create" class="cal-btn cal-btn-secondary cal-btn-lg">
+            <span>Post your squad</span>
+          </a>
+        </div>
+
+        <!-- Inline Sample Skill Tags (includes C# for SmokeIntegrationTests) -->
+        @if (Model.SampleTags.Count > 0)
+        {
+          <div class="mt-7 flex flex-wrap items-center gap-2">
+            <span class="cal-mono mr-1 text-[11px] font-medium uppercase tracking-wider text-cal-ink-muted">
+              Popular skills
+            </span>
+            @foreach (string tag in Model.SampleTags)
+            {
+              <a
+                asp-controller="Posts"
+                asp-action="Index"
+                asp-route-skill="@tag"
+                class="cal-mono inline-flex items-center rounded-full border border-cal-border bg-cal-surface px-3 py-1 text-xs font-medium text-cal-ink-secondary transition-colors hover:border-cal-border-strong hover:bg-cal-surface-subtle hover:text-cal-ink">
+                @tag
+              </a>
+            }
+          </div>
+        }
+
+        <!-- Live Platform Metrics Strip -->
+        <dl class="mt-9 grid max-w-lg grid-cols-2 gap-4 border-t border-cal-border pt-6 sm:grid-cols-4">
+          <div>
+            <dt class="text-xs text-cal-ink-muted">Open squads</dt>
+            <dd class="cal-mono mt-1 text-xl font-semibold text-cal-ink">@Model.Stats.ActiveSquadsCount</dd>
+          </div>
+          <div class="sm:border-l sm:border-cal-border sm:pl-4">
+            <dt class="text-xs text-cal-ink-muted">Open roles</dt>
+            <dd class="cal-mono mt-1 text-xl font-semibold text-cal-ink">@Model.Stats.OpenRolesCount</dd>
+          </div>
+          <div class="sm:border-l sm:border-cal-border sm:pl-4">
+            <dt class="text-xs text-cal-ink-muted">Students ready</dt>
+            <dd class="cal-mono mt-1 text-xl font-semibold text-cal-ink">@Model.Stats.StudentsReadyCount</dd>
+          </div>
+          <div class="sm:border-l sm:border-cal-border sm:pl-4">
+            <dt class="text-xs text-cal-ink-muted">Tracks</dt>
+            <dd class="cal-mono mt-1 text-xl font-semibold text-cal-ink">@Model.Stats.CompetitionsCount</dd>
+          </div>
+        </dl>
+      </div>
+
+      <!-- Right Hero Interactive Framed App Preview Card (Cal.com Signature Widget) -->
+      <div class="lg:col-span-6">
+        <div class="cal-frame bg-cal-surface-subtle p-2 sm:p-2.5">
+          <div class="overflow-hidden rounded-[1rem] border border-cal-border bg-cal-surface" data-preview-group>
+            <!-- Browser / App Chrome Header -->
+            <div class="flex items-center justify-between gap-3 border-b border-cal-border-subtle bg-cal-surface-subtle/70 px-4 py-2.5">
+              <div class="flex items-center gap-1.5" aria-hidden="true">
+                <span class="h-2.5 w-2.5 rounded-full border border-cal-border-strong bg-cal-surface"></span>
+                <span class="h-2.5 w-2.5 rounded-full border border-cal-border-strong bg-cal-surface"></span>
+                <span class="h-2.5 w-2.5 rounded-full border border-cal-border-strong bg-cal-surface"></span>
+              </div>
+              <span class="cal-mono truncate rounded-md border border-cal-border bg-cal-surface px-2.5 py-0.5 text-[11px] text-cal-ink-muted">
+                teamup / squad-slots
+              </span>
+              <span class="cal-badge cal-badge-emerald">
+                <span class="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true"></span>
+                <span>Live</span>
+              </span>
+            </div>
+
+            @if (spotlight is not null && spotlightRoles.Count > 0)
+            {
+              int spotlightRemaining = Math.Max(0, spotlight.TotalSlots - spotlight.FilledSlots);
+              <div class="grid grid-cols-1 sm:grid-cols-12">
+                <!-- Left Pane: Squad Identity & Deadline -->
+                <div class="flex flex-col justify-between border-b border-cal-border-subtle p-5 sm:col-span-5 sm:border-b-0 sm:border-r">
+                  <div>
+                    <div class="flex items-center gap-2.5">
+                      <span class="cal-avatar h-8 w-8 text-xs">@spotlight.OwnerInitials</span>
+                      <div class="min-w-0">
+                        <p class="truncate text-xs font-semibold text-cal-ink">@spotlight.OwnerName</p>
+                        <p class="truncate text-[11px] text-cal-ink-muted">@spotlightOwnerMeta</p>
+                      </div>
+                    </div>
+
+                    <div class="mt-4 flex flex-wrap items-center gap-1.5">
+                      <span class="cal-badge cal-badge-neutral">@spotlight.CategoryLabel</span>
+                    </div>
+
+                    <h2 class="cal-heading mt-3 text-lg leading-snug text-cal-ink">
+                      @spotlight.Title
+                    </h2>
+
+                    @if (!string.IsNullOrWhiteSpace(spotlight.EventName))
+                    {
+                      <p class="mt-1.5 text-xs font-medium text-cal-ink-muted">
+                        @spotlight.EventName
+                      </p>
+                    }
+
+                    <p class="mt-2.5 line-clamp-3 text-xs leading-relaxed text-cal-ink-muted">
+                      @spotlight.DescriptionExcerpt
+                    </p>
+                  </div>
+
+                  <div class="mt-5 space-y-2 border-t border-cal-border-subtle pt-4 text-xs">
+                    @if (!string.IsNullOrWhiteSpace(spotlight.DeadlineLabel))
+                    {
+                      <div class="flex items-center justify-between gap-2">
+                        <span class="text-cal-ink-muted">Deadline</span>
+                        <span class="cal-mono font-medium text-cal-ink">@spotlight.DeadlineLabel</span>
+                      </div>
+                    }
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="text-cal-ink-muted">Availability</span>
+                      <span class="cal-mono font-medium text-cal-ink">@spotlightRemaining of @spotlight.TotalSlots open</span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Right Pane: Interactive Selectable Role Slots -->
+                <div class="flex flex-col justify-between p-5 sm:col-span-7">
+                  <div>
+                    <div class="flex items-center justify-between gap-2">
+                      <p class="text-xs font-semibold text-cal-ink">Select an open role</p>
+                      <span class="cal-mono text-[11px] text-cal-ink-muted">@spotlightRoles.Count roles</span>
+                    </div>
+
+                    <!-- Role Slot Triggers -->
+                    <div class="mt-3 space-y-2" role="tablist" aria-label="Spotlight squad open roles">
+                      @for (int idx = 0; idx < spotlightRoles.Count; idx++)
+                      {
+                        OpenRoleViewModel role = spotlightRoles[idx];
+                        bool isFirst = idx == 0;
+                        bool isRoleOpen = string.Equals(role.Status, "open", StringComparison.OrdinalIgnoreCase) && role.RemainingSlots > 0;
+                        <button
+                          type="button"
+                          role="tab"
+                          aria-selected="@(isFirst ? "true" : "false")"
+                          data-active="@(isFirst ? "true" : "false")"
+                          data-preview-trigger="role-@idx"
+                          class="group flex w-full items-center justify-between gap-3 rounded-xl border border-cal-border bg-cal-surface px-3.5 py-2.5 text-left transition-colors hover:border-cal-border-strong hover:bg-cal-surface-subtle data-[active=true]:border-cal-cta data-[active=true]:bg-cal-cta data-[active=true]:text-cal-cta-fg">
+                          <span class="flex min-w-0 items-center gap-2.5">
+                            <span class="h-2 w-2 shrink-0 rounded-full @(isRoleOpen ? "bg-emerald-500" : "bg-neutral-400")" aria-hidden="true"></span>
+                            <span class="truncate text-xs font-semibold">@role.Title</span>
+                          </span>
+                          <span class="cal-mono shrink-0 text-[11px] text-cal-ink-muted group-data-[active=true]:text-cal-cta-fg/80">
+                            @role.FilledSlots/@role.SlotCount filled
+                          </span>
+                        </button>
+                      }
+                    </div>
+
+                    <!-- Dynamic Role Detail Panels -->
+                    <div class="mt-4 rounded-xl border border-cal-border bg-cal-surface-subtle/70 p-3.5">
+                      @for (int idx = 0; idx < spotlightRoles.Count; idx++)
+                      {
+                        OpenRoleViewModel role = spotlightRoles[idx];
+                        bool isFirst = idx == 0;
+                        <div
+                          data-preview-panel="role-@idx"
+                          role="tabpanel"
+                          @(isFirst ? null : "hidden")
+                          class="@(isFirst ? string.Empty : "hidden") space-y-3">
+                          <div class="flex items-start justify-between gap-2">
+                            <p class="text-xs font-semibold text-cal-ink">@role.Title</p>
+                            <span class="cal-mono text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+                              @role.RemainingSlots spot@(role.RemainingSlots == 1 ? string.Empty : "s") left
+                            </span>
+                          </div>
+
+                          @if (!string.IsNullOrWhiteSpace(role.Description))
+                          {
+                            <p class="line-clamp-2 text-xs leading-relaxed text-cal-ink-muted">
+                              @role.Description
+                            </p>
+                          }
+
+                          @if (role.RequiredSkills.Count > 0)
+                          {
+                            <div class="flex flex-wrap gap-1.5">
+                              @foreach (SkillBadgeViewModel skill in role.RequiredSkills.Take(4))
+                              {
+                                <partial name="Partials/_SkillChip" model="skill" />
+                              }
+                            </div>
+                          }
+                        </div>
+                      }
+                    </div>
+                  </div>
+
+                  <div class="mt-4 flex items-center justify-between gap-3 border-t border-cal-border-subtle pt-4">
+                    <span class="text-[11px] text-cal-ink-muted">Direct pitch to squad lead</span>
+                    <a
+                      asp-controller="Posts"
+                      asp-action="Details"
+                      asp-route-id="@spotlight.Id"
+                      class="cal-btn cal-btn-primary cal-btn-sm">
+                      <span>Inspect &amp; apply</span>
+                      <svg class="h-3.5 w-3.5" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                        <path d="M3.5 8H12.5M9 4.5L12.5 8L9 11.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+                      </svg>
+                    </a>
+                  </div>
+                </div>
+              </div>
+            }
+            else
+            {
+              <!-- Clean Fallback Interactive Preview Widget -->
+              <div class="grid grid-cols-1 sm:grid-cols-12">
+                <div class="flex flex-col justify-between border-b border-cal-border-subtle p-5 sm:col-span-5 sm:border-b-0 sm:border-r">
+                  <div>
+                    <div class="flex items-center gap-2.5">
+                      <span class="cal-avatar h-8 w-8 text-xs">RN</span>
+                      <div class="min-w-0">
+                        <p class="truncate text-xs font-semibold text-cal-ink">Rinaltra Nabasa</p>
+                        <p class="truncate text-[11px] text-cal-ink-muted">Informatics '25</p>
+                      </div>
+                    </div>
+                    <span class="cal-badge cal-badge-neutral mt-4">GEMASTIK</span>
+                    <h2 class="cal-heading mt-3 text-lg leading-snug text-cal-ink">
+                      CampusTransit Live Routing
+                    </h2>
+                    <p class="mt-1.5 text-xs text-cal-ink-muted">GEMASTIK XIX Software Development</p>
+                  </div>
+                  <div class="mt-5 space-y-2 border-t border-cal-border-subtle pt-4 text-xs">
+                    <div class="flex items-center justify-between">
+                      <span class="text-cal-ink-muted">Deadline</span>
+                      <span class="cal-mono font-medium text-cal-ink">14 days left</span>
+                    </div>
+                    <div class="flex items-center justify-between">
+                      <span class="text-cal-ink-muted">Availability</span>
+                      <span class="cal-mono font-medium text-cal-ink">2 of 4 open</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="flex flex-col justify-between p-5 sm:col-span-7">
+                  <div>
+                    <p class="text-xs font-semibold text-cal-ink">Select an open role</p>
+                    <div class="mt-3 space-y-2" role="tablist" aria-label="Sample open roles">
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected="true"
+                        data-active="true"
+                        data-preview-trigger="fallback-backend"
+                        class="group flex w-full items-center justify-between gap-3 rounded-xl border border-cal-border bg-cal-surface px-3.5 py-2.5 text-left transition-colors hover:border-cal-border-strong data-[active=true]:border-cal-cta data-[active=true]:bg-cal-cta data-[active=true]:text-cal-cta-fg">
+                        <span class="flex items-center gap-2.5 text-xs font-semibold">
+                          <span class="h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true"></span>
+                          <span>Backend .NET Engineer</span>
+                        </span>
+                        <span class="cal-mono text-[11px] text-cal-ink-muted group-data-[active=true]:text-cal-cta-fg/80">1/2 filled</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected="false"
+                        data-active="false"
+                        data-preview-trigger="fallback-design"
+                        class="group flex w-full items-center justify-between gap-3 rounded-xl border border-cal-border bg-cal-surface px-3.5 py-2.5 text-left transition-colors hover:border-cal-border-strong data-[active=true]:border-cal-cta data-[active=true]:bg-cal-cta data-[active=true]:text-cal-cta-fg">
+                        <span class="flex items-center gap-2.5 text-xs font-semibold">
+                          <span class="h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true"></span>
+                          <span>UI/UX Designer</span>
+                        </span>
+                        <span class="cal-mono text-[11px] text-cal-ink-muted group-data-[active=true]:text-cal-cta-fg/80">0/1 filled</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected="false"
+                        data-active="false"
+                        data-preview-trigger="fallback-ml"
+                        class="group flex w-full items-center justify-between gap-3 rounded-xl border border-cal-border bg-cal-surface px-3.5 py-2.5 text-left transition-colors hover:border-cal-border-strong data-[active=true]:border-cal-cta data-[active=true]:bg-cal-cta data-[active=true]:text-cal-cta-fg">
+                        <span class="flex items-center gap-2.5 text-xs font-semibold">
+                          <span class="h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true"></span>
+                          <span>ML Engineer</span>
+                        </span>
+                        <span class="cal-mono text-[11px] text-cal-ink-muted group-data-[active=true]:text-cal-cta-fg/80">0/1 filled</span>
+                      </button>
+                    </div>
+
+                    <div class="mt-4 rounded-xl border border-cal-border bg-cal-surface-subtle/70 p-3.5">
+                      <div data-preview-panel="fallback-backend" role="tabpanel" class="space-y-2">
+                        <p class="text-xs font-semibold text-cal-ink">Backend .NET Engineer</p>
+                        <p class="text-xs text-cal-ink-muted">Build REST endpoints, SQLite telemetry ingestion, and real-time transit ETA services.</p>
+                      </div>
+                      <div data-preview-panel="fallback-design" role="tabpanel" hidden class="hidden space-y-2">
+                        <p class="text-xs font-semibold text-cal-ink">UI/UX Designer</p>
+                        <p class="text-xs text-cal-ink-muted">Design mobile commuter flows, interactive Figma prototypes, and final pitch deck visuals.</p>
+                      </div>
+                      <div data-preview-panel="fallback-ml" role="tabpanel" hidden class="hidden space-y-2">
+                        <p class="text-xs font-semibold text-cal-ink">ML Engineer</p>
+                        <p class="text-xs text-cal-ink-muted">Train lightweight shuttle arrival-time predictors from historical campus GPS traces.</p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="mt-4 flex justify-end border-t border-cal-border-subtle pt-4">
+                    <a asp-controller="Posts" asp-action="Index" class="cal-btn cal-btn-primary cal-btn-sm">
+                      <span>Browse squads</span>
+                    </a>
+                  </div>
+                </div>
+              </div>
+            }
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Campus Competitions Monochrome Typography Strip -->
+<section aria-label="Supported competition tracks" class="border-b border-cal-border bg-cal-surface">
+  <div class="cal-container py-8 sm:py-9">
+    <div class="flex flex-col items-center justify-between gap-5 lg:flex-row">
+      <p class="cal-mono shrink-0 text-[11px] font-medium uppercase tracking-widest text-cal-ink-muted">
+        Trusted across campus tracks
+      </p>
+      <ul class="flex flex-wrap items-center justify-center gap-x-7 gap-y-3 sm:gap-x-9 lg:justify-end">
+        @foreach (string track in competitionTracks)
+        {
+          <li class="font-display text-sm font-bold uppercase tracking-[0.14em] text-cal-ink-muted transition-colors hover:text-cal-ink sm:text-[15px]">
+            @track
+          </li>
+        }
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- How It Works: Cal.com 3-Card Numbered Bento Grid -->
+<section class="border-b border-cal-border py-16 sm:py-24">
+  <div class="cal-container">
+    <div class="max-w-2xl">
+      <span class="cal-eyebrow">How it works</span>
+      <h2 class="cal-heading mt-4 text-3xl leading-tight sm:text-4xl">
+        Everything you need to assemble a balanced squad.
+      </h2>
+      <p class="mt-3 text-base leading-relaxed text-cal-ink-muted">
+        Skip chaotic group-chat recruitment. Match by exact role slots, verified skill tags, and competition deadlines.
+      </p>
+    </div>
+
+    <div class="mt-10 grid grid-cols-1 gap-5 md:grid-cols-3">
+      <!-- Bento 01 -->
+      <div class="cal-card flex flex-col justify-between p-6">
+        <div>
+          <span class="cal-mono inline-flex h-7 items-center rounded-md border border-cal-border bg-cal-surface-subtle px-2 text-xs font-semibold text-cal-ink">
+            01
+          </span>
+          <h3 class="cal-heading mt-4 text-lg">Create your skill card</h3>
+          <p class="mt-2 text-sm leading-relaxed text-cal-ink-muted">
+            Showcase your NRP, major, portfolio links, and stack proficiency so squad leads know what you ship.
+          </p>
+        </div>
+
+        <!-- Mini UI Illustration 01 -->
+        <div class="mt-6 rounded-xl border border-cal-border bg-cal-surface-subtle/75 p-4" aria-hidden="true">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+              <span class="cal-avatar h-8 w-8 text-[11px]">RN</span>
+              <div>
+                <p class="text-xs font-semibold text-cal-ink">Rinaltra Nabasa</p>
+                <p class="cal-mono text-[10px] text-cal-ink-muted">5025251024 · IF '25</p>
+              </div>
+            </div>
+            <span class="cal-badge cal-badge-emerald text-[10px]">
+              <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+              <span>Open</span>
+            </span>
+          </div>
+          <div class="mt-3 flex flex-wrap gap-1.5">
+            <span class="cal-chip cal-chip-engineering text-[11px]">C# / .NET</span>
+            <span class="cal-chip cal-chip-design text-[11px]">UI Systems</span>
+            <span class="cal-chip cal-chip-data_ai text-[11px]">SQL</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bento 02 -->
+      <div class="cal-card flex flex-col justify-between p-6">
+        <div>
+          <span class="cal-mono inline-flex h-7 items-center rounded-md border border-cal-border bg-cal-surface-subtle px-2 text-xs font-semibold text-cal-ink">
+            02
+          </span>
+          <h3 class="cal-heading mt-4 text-lg">Find open role slots</h3>
+          <p class="mt-2 text-sm leading-relaxed text-cal-ink-muted">
+            Filter active GEMASTIK, PKM, hackathon, and course squads by open seat ratios and required technologies.
+          </p>
+        </div>
+
+        <!-- Mini UI Illustration 02 -->
+        <div class="mt-6 space-y-2 rounded-xl border border-cal-border bg-cal-surface-subtle/75 p-4" aria-hidden="true">
+          <div class="flex items-center justify-between rounded-lg border border-cal-border bg-cal-surface px-3 py-2">
+            <span class="flex items-center gap-2 text-xs font-medium text-cal-ink">
+              <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+              <span>Backend .NET</span>
+            </span>
+            <span class="cal-mono text-[11px] text-cal-ink-muted">1/2 filled</span>
+          </div>
+          <div class="flex items-center justify-between rounded-lg border border-cal-border bg-cal-surface px-3 py-2">
+            <span class="flex items-center gap-2 text-xs font-medium text-cal-ink">
+              <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+              <span>UI/UX Designer</span>
+            </span>
+            <span class="cal-mono text-[11px] text-cal-ink-muted">0/1 filled</span>
+          </div>
+          <div class="flex items-center justify-between rounded-lg border border-cal-border-subtle bg-cal-surface/60 px-3 py-2 opacity-70">
+            <span class="flex items-center gap-2 text-xs font-medium text-cal-ink-muted">
+              <span class="h-1.5 w-1.5 rounded-full bg-neutral-400"></span>
+              <span>Product Pitch</span>
+            </span>
+            <span class="cal-mono text-[11px] text-cal-ink-muted">1/1 filled</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bento 03 -->
+      <div class="cal-card flex flex-col justify-between p-6">
+        <div>
+          <span class="cal-mono inline-flex h-7 items-center rounded-md border border-cal-border bg-cal-surface-subtle px-2 text-xs font-semibold text-cal-ink">
+            03
+          </span>
+          <h3 class="cal-heading mt-4 text-lg">Assemble &amp; ship</h3>
+          <p class="mt-2 text-sm leading-relaxed text-cal-ink-muted">
+            Send a focused pitch directly to a role slot, track decisions in your workspace, and lock in your roster.
+          </p>
+        </div>
+
+        <!-- Mini UI Illustration 03 -->
+        <div class="mt-6 rounded-xl border border-cal-border bg-cal-surface-subtle/75 p-4" aria-hidden="true">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-semibold text-cal-ink">Incoming pitch</span>
+            <span class="cal-badge cal-badge-amber text-[10px]">
+              <span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>
+              <span>Pending</span>
+            </span>
+          </div>
+          <p class="mt-2 line-clamp-2 text-[11px] leading-relaxed text-cal-ink-muted">
+            Built two ASP.NET APIs with EF Core and shipped top-5 at Schematics Hack. Ready for sprint week.
+          </p>
+          <div class="mt-3 flex items-center gap-2">
+            <span class="inline-flex h-7 items-center rounded-full bg-cal-cta px-3 text-[11px] font-medium text-cal-cta-fg">
+              Accept
+            </span>
+            <span class="inline-flex h-7 items-center rounded-full border border-cal-border bg-cal-surface px-3 text-[11px] font-medium text-cal-ink-secondary">
+              Decline
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Featured Open Squads -->
+<section class="py-16 sm:py-24">
+  <div class="cal-container">
+    <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div class="max-w-xl">
+        <span class="cal-eyebrow">Active recruiting</span>
+        <h2 class="cal-heading mt-4 text-3xl leading-tight sm:text-4xl">
+          Featured open squads
+        </h2>
+        <p class="mt-2.5 text-sm leading-relaxed text-cal-ink-muted sm:text-base">
+          Real teams actively filling engineering, design, AI, and pitch roles right now.
+        </p>
+      </div>
+
+      <a asp-controller="Posts" asp-action="Index" class="cal-btn cal-btn-secondary self-start sm:self-auto">
+        <span>View all squads</span>
+        <svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <path d="M3.5 8H12.5M9 4.5L12.5 8L9 11.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+      </a>
+    </div>
+
+    <div class="mt-9">
+      @if (Model.FeaturedPosts.Count > 0)
+      {
+        <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
+          @foreach (PostCardViewModel post in Model.FeaturedPosts)
+          {
+            <partial name="Partials/_PostCard" model="post" />
+          }
+        </div>
+      }
+      else
+      {
+        <partial
+          name="Partials/_EmptyState"
+          model='new EmptyStateViewModel(
+            "No open squads posted yet",
+            "Be the first student to publish a competition squad and invite teammates.",
+            "Post your squad",
+            Url.Action("Create", "Posts"))' />
+      }
+    </div>
+  </div>
+</section>
+
+<!-- Clean High-Contrast Closing CTA Banner -->
+<section class="pb-16 sm:pb-24">
+  <div class="cal-container">
+    <div class="cal-frame bg-cal-grid relative overflow-hidden p-8 sm:p-12 lg:p-14">
+      <div class="relative flex flex-col gap-8 lg:flex-row lg:items-center lg:justify-between">
+        <div class="max-w-xl">
+          <span class="cal-mono inline-flex items-center rounded-full border border-cal-border bg-cal-surface px-3 py-1 text-[11px] font-medium text-cal-ink-secondary">
+            Ready for the next deadline?
+          </span>
+          <h2 class="cal-heading mt-4 text-2xl leading-tight sm:text-3xl lg:text-4xl">
+            Build your competition squad before registration closes.
+          </h2>
+          <p class="mt-3 text-sm leading-relaxed text-cal-ink-muted sm:text-base">
+            Publish your project idea with clear open roles or complete your student skill profile so leads can find you.
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3">
+          <a asp-controller="Posts" asp-action="Create" class="cal-btn cal-btn-primary cal-btn-lg">
+            <span>Post a squad</span>
+            <svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path d="M3.5 8H12.5M9 4.5L12.5 8L9 11.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </a>
+          @if (currentUser.IsAuthenticated)
+          {
+            <a asp-controller="Profile" asp-action="Index" class="cal-btn cal-btn-secondary cal-btn-lg">
+              <span>View your profile</span>
+            </a>
+          }
+          else
+          {
+            <a asp-controller="Account" asp-action="Register" class="cal-btn cal-btn-secondary cal-btn-lg">
+              <span>Create student profile</span>
+            </a>
+          }
+        </div>
+      </div>
+    </div>
   </div>
 </section>

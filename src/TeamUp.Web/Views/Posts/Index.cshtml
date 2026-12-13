@@ -1,0 +1,447 @@
+@model PostListViewModel
+@{
+  ViewData["Title"] = "Explore Squads";
+
+  List<IGrouping<string, SkillOptionViewModel>> skillGroups = Model.AvailableSkills
+    .GroupBy(s => s.CategoryLabel)
+    .ToList();
+
+  bool isStatusAll = string.Equals(Model.SelectedStatus, "all", StringComparison.OrdinalIgnoreCase);
+
+  string? selectedCategoryLabel = Model.CategoryOptions
+    .FirstOrDefault(c => !string.IsNullOrEmpty(c.Value)
+      && string.Equals(c.Value, Model.SelectedCategory, StringComparison.OrdinalIgnoreCase))
+    ?.Label;
+
+  List<int?> paginationItems = [];
+  if (Model.TotalPages > 1)
+  {
+    if (Model.TotalPages <= 7)
+    {
+      for (int p = 1; p <= Model.TotalPages; p++)
+      {
+        paginationItems.Add(p);
+      }
+    }
+    else
+    {
+      paginationItems.Add(1);
+
+      int windowStart = Math.Max(2, Model.Page - 1);
+      int windowEnd = Math.Min(Model.TotalPages - 1, Model.Page + 1);
+
+      if (Model.Page <= 3)
+      {
+        windowStart = 2;
+        windowEnd = 4;
+      }
+      else if (Model.Page >= Model.TotalPages - 2)
+      {
+        windowStart = Model.TotalPages - 3;
+        windowEnd = Model.TotalPages - 1;
+      }
+
+      if (windowStart > 2)
+      {
+        paginationItems.Add(null);
+      }
+
+      for (int p = windowStart; p <= windowEnd; p++)
+      {
+        paginationItems.Add(p);
+      }
+
+      if (windowEnd < Model.TotalPages - 1)
+      {
+        paginationItems.Add(null);
+      }
+
+      paginationItems.Add(Model.TotalPages);
+    }
+  }
+}
+
+<!-- Editorial Directory Header -->
+<section class="flex flex-col gap-4 border-b border-cal-border pb-6 sm:flex-row sm:items-end sm:justify-between">
+  <div class="max-w-2xl">
+    <div class="flex flex-wrap items-center gap-2">
+      <span class="cal-eyebrow">
+        <span class="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true"></span>
+        <span class="cal-mono">@Model.TotalOpenSquadsCount open squad@(Model.TotalOpenSquadsCount == 1 ? string.Empty : "s") recruiting</span>
+      </span>
+    </div>
+    <h1 class="cal-heading mt-3.5 text-3xl leading-tight sm:text-4xl">
+      Explore Squads
+    </h1>
+    <p class="mt-2 text-sm leading-relaxed text-cal-ink-muted sm:text-base">
+      Discover ITS competition and project teams recruiting for specific engineering, design, AI, and pitch slots.
+    </p>
+  </div>
+
+  <div class="flex shrink-0 items-center gap-2.5">
+    <a asp-controller="Posts" asp-action="Create" class="cal-btn cal-btn-primary">
+      <svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+        <path d="M8 3.25V12.75M3.25 8H12.75" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+      </svg>
+      <span>Post a Squad</span>
+    </a>
+  </div>
+</section>
+
+<!-- Filter & Search Bar -->
+<section aria-label="Filter squads" class="mt-6">
+  <div class="cal-card p-4 sm:p-5">
+    <form asp-controller="Posts" asp-action="Index" method="get" class="space-y-4">
+      @if (!string.IsNullOrWhiteSpace(Model.SelectedCategory))
+      {
+        <input type="hidden" name="category" value="@Model.SelectedCategory" />
+      }
+
+      <div class="grid grid-cols-1 gap-3 md:grid-cols-12 md:items-center">
+        <!-- Search Input -->
+        <div class="relative md:col-span-5">
+          <svg
+            class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-cal-ink-muted"
+            viewBox="0 0 20 20"
+            fill="none"
+            aria-hidden="true">
+            <circle cx="9" cy="9" r="5.75" stroke="currentColor" stroke-width="1.6" />
+            <path d="M13.5 13.5L17 17" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+          </svg>
+          <input
+            type="search"
+            id="explore-search"
+            name="q"
+            value="@Model.SearchQuery"
+            placeholder="Search squads, events, roles, or skills..."
+            aria-label="Search squads"
+            class="cal-input pl-10" />
+        </div>
+
+        <!-- Skill Dropdown -->
+        <div class="md:col-span-3">
+          <select id="explore-skill" name="skill" aria-label="Filter by required skill" class="cal-select">
+            <option value="">All required skills</option>
+            @foreach (IGrouping<string, SkillOptionViewModel> group in skillGroups)
+            {
+              <optgroup label="@group.Key">
+                @foreach (SkillOptionViewModel skill in group)
+                {
+                  bool isSkillSelected = !string.IsNullOrWhiteSpace(Model.SelectedSkill)
+                    && (string.Equals(Model.SelectedSkill, skill.Name, StringComparison.OrdinalIgnoreCase)
+                      || string.Equals(Model.SelectedSkill, skill.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.OrdinalIgnoreCase));
+                  <option value="@skill.Name" selected="@(isSkillSelected ? "selected" : null)">@skill.Name</option>
+                }
+              </optgroup>
+            }
+          </select>
+        </div>
+
+        <!-- Status Filter -->
+        <div class="md:col-span-2">
+          <select id="explore-status" name="status" aria-label="Filter by recruiting status" class="cal-select">
+            <option value="open" selected="@(!isStatusAll ? "selected" : null)">Open only</option>
+            <option value="all" selected="@(isStatusAll ? "selected" : null)">All statuses</option>
+          </select>
+        </div>
+
+        <!-- Submit & Reset -->
+        <div class="flex items-center gap-2 md:col-span-2">
+          <button type="submit" class="cal-btn cal-btn-primary w-full">
+            <span>Apply</span>
+          </button>
+          @if (Model.HasActiveFilters)
+          {
+            <a
+              asp-controller="Posts"
+              asp-action="Index"
+              title="Reset all filters"
+              class="cal-btn cal-btn-ghost cal-btn-sm shrink-0">
+              Reset
+            </a>
+          }
+        </div>
+      </div>
+
+      <!-- Category Pill Tabs -->
+      <div class="flex flex-col gap-3 border-t border-cal-border-subtle pt-3.5 sm:flex-row sm:items-center sm:justify-between">
+        <nav aria-label="Filter by competition category" class="no-scrollbar flex items-center gap-2 overflow-x-auto pb-0.5">
+          @foreach (FilterOptionViewModel option in Model.CategoryOptions)
+          {
+            bool isSelected = string.IsNullOrEmpty(option.Value)
+              ? string.IsNullOrEmpty(Model.SelectedCategory)
+              : string.Equals(Model.SelectedCategory, option.Value, StringComparison.OrdinalIgnoreCase);
+
+            <a
+              asp-controller="Posts"
+              asp-action="Index"
+              asp-route-q="@Model.SearchQuery"
+              asp-route-category="@(string.IsNullOrEmpty(option.Value) ? null : option.Value)"
+              asp-route-skill="@Model.SelectedSkill"
+              asp-route-status="@Model.SelectedStatus"
+              aria-current="@(isSelected ? "true" : null)"
+              class="cal-filter-pill @(isSelected ? "cal-filter-pill-active" : string.Empty)">
+              <span>@option.Label</span>
+              <span class="cal-mono text-[11px] @(isSelected ? "opacity-80" : "text-cal-ink-muted")">@option.Count</span>
+            </a>
+          }
+        </nav>
+
+        <!-- Quick Status Segmented Links -->
+        <div class="inline-flex shrink-0 items-center self-start rounded-full border border-cal-border bg-cal-surface-subtle p-0.5 sm:self-auto" role="group" aria-label="Quick status toggle">
+          <a
+            asp-controller="Posts"
+            asp-action="Index"
+            asp-route-q="@Model.SearchQuery"
+            asp-route-category="@Model.SelectedCategory"
+            asp-route-skill="@Model.SelectedSkill"
+            asp-route-status="open"
+            class="rounded-full px-3 py-1 text-xs font-medium transition-colors @(!isStatusAll ? "bg-cal-surface text-cal-ink shadow-xs" : "text-cal-ink-muted hover:text-cal-ink")">
+            Open
+          </a>
+          <a
+            asp-controller="Posts"
+            asp-action="Index"
+            asp-route-q="@Model.SearchQuery"
+            asp-route-category="@Model.SelectedCategory"
+            asp-route-skill="@Model.SelectedSkill"
+            asp-route-status="all"
+            class="rounded-full px-3 py-1 text-xs font-medium transition-colors @(isStatusAll ? "bg-cal-surface text-cal-ink shadow-xs" : "text-cal-ink-muted hover:text-cal-ink")">
+            All
+          </a>
+        </div>
+      </div>
+    </form>
+  </div>
+
+  <!-- Results Counter & Active Filter Chips -->
+  <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
+    <p class="cal-mono text-xs text-cal-ink-muted">
+      @if (Model.TotalMatchingCount > 0)
+      {
+        <text>Showing <span class="font-semibold text-cal-ink">@Model.ShowingFrom&ndash;@Model.ShowingTo</span> of <span class="font-semibold text-cal-ink">@Model.TotalMatchingCount</span> squad@(Model.TotalMatchingCount == 1 ? string.Empty : "s")</text>
+        @if (Model.TotalPages > 1)
+        {
+          <span class="ml-1.5 text-cal-ink-muted">&middot; Page @Model.Page of @Model.TotalPages</span>
+        }
+      }
+      else
+      {
+        <text>Showing <span class="font-semibold text-cal-ink">0</span> squads</text>
+      }
+    </p>
+
+    @if (Model.HasActiveFilters)
+    {
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        @if (!string.IsNullOrWhiteSpace(Model.SearchQuery))
+        {
+          <a
+            asp-controller="Posts"
+            asp-action="Index"
+            asp-route-category="@Model.SelectedCategory"
+            asp-route-skill="@Model.SelectedSkill"
+            asp-route-status="@Model.SelectedStatus"
+            class="cal-badge cal-badge-neutral hover:border-cal-border-strong">
+            <span>Query: &ldquo;@Model.SearchQuery&rdquo;</span>
+            <span aria-hidden="true">&times;</span>
+          </a>
+        }
+        @if (!string.IsNullOrWhiteSpace(selectedCategoryLabel))
+        {
+          <a
+            asp-controller="Posts"
+            asp-action="Index"
+            asp-route-q="@Model.SearchQuery"
+            asp-route-skill="@Model.SelectedSkill"
+            asp-route-status="@Model.SelectedStatus"
+            class="cal-badge cal-badge-neutral hover:border-cal-border-strong">
+            <span>Track: @selectedCategoryLabel</span>
+            <span aria-hidden="true">&times;</span>
+          </a>
+        }
+        @if (!string.IsNullOrWhiteSpace(Model.SelectedSkill))
+        {
+          <a
+            asp-controller="Posts"
+            asp-action="Index"
+            asp-route-q="@Model.SearchQuery"
+            asp-route-category="@Model.SelectedCategory"
+            asp-route-status="@Model.SelectedStatus"
+            class="cal-badge cal-badge-neutral hover:border-cal-border-strong">
+            <span>Skill: @Model.SelectedSkill</span>
+            <span aria-hidden="true">&times;</span>
+          </a>
+        }
+        @if (isStatusAll)
+        {
+          <a
+            asp-controller="Posts"
+            asp-action="Index"
+            asp-route-q="@Model.SearchQuery"
+            asp-route-category="@Model.SelectedCategory"
+            asp-route-skill="@Model.SelectedSkill"
+            asp-route-status="open"
+            class="cal-badge cal-badge-neutral hover:border-cal-border-strong">
+            <span>Status: All</span>
+            <span aria-hidden="true">&times;</span>
+          </a>
+        }
+        <a
+          asp-controller="Posts"
+          asp-action="Index"
+          class="font-medium text-cal-ink underline decoration-cal-border-strong underline-offset-4 hover:decoration-cal-ink">
+          Reset filters
+        </a>
+      </div>
+    }
+  </div>
+</section>
+
+<!-- Squads Results Grid -->
+<section aria-label="Squad listings" class="mt-5">
+  @if (Model.Posts.Count > 0)
+  {
+    <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
+      @foreach (PostCardViewModel post in Model.Posts)
+      {
+        <partial name="Partials/_PostCard" model="post" />
+      }
+    </div>
+
+    @if (Model.TotalPages > 1)
+    {
+      <nav
+        aria-label="Squad directory pagination"
+        class="mt-8 flex flex-col items-center justify-between gap-4 rounded-2xl border border-cal-border bg-cal-surface px-4 py-3.5 sm:flex-row sm:px-5">
+        <p class="cal-mono text-xs text-cal-ink-muted">
+          Showing <span class="font-semibold text-cal-ink">@Model.ShowingFrom&ndash;@Model.ShowingTo</span> of <span class="font-semibold text-cal-ink">@Model.TotalMatchingCount</span> squads
+        </p>
+
+        <div class="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-end">
+          @if (Model.HasPreviousPage)
+          {
+            <a
+              asp-controller="Posts"
+              asp-action="Index"
+              asp-route-q="@Model.SearchQuery"
+              asp-route-category="@Model.SelectedCategory"
+              asp-route-skill="@Model.SelectedSkill"
+              asp-route-status="@Model.SelectedStatus"
+              asp-route-page="@(Model.Page - 1)"
+              rel="prev"
+              class="cal-btn cal-btn-secondary cal-btn-sm">
+              <svg class="h-3.5 w-3.5" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M10 3.5L5.5 8L10 12.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+              <span>Previous</span>
+            </a>
+          }
+          else
+          {
+            <span
+              aria-disabled="true"
+              class="cal-btn cal-btn-secondary cal-btn-sm pointer-events-none opacity-45">
+              <svg class="h-3.5 w-3.5" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M10 3.5L5.5 8L10 12.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+              <span>Previous</span>
+            </span>
+          }
+
+          <!-- Compact Mobile Page Indicator -->
+          <span class="cal-mono text-xs font-medium text-cal-ink-secondary sm:hidden">
+            Page @Model.Page / @Model.TotalPages
+          </span>
+
+          <!-- Desktop Numbered Page Pills -->
+          <ol class="hidden items-center gap-1 sm:flex">
+            @foreach (int? pageItem in paginationItems)
+            {
+              if (pageItem is null)
+              {
+                <li>
+                  <span class="cal-mono inline-flex h-8 w-7 items-center justify-center text-xs text-cal-ink-muted" aria-hidden="true">
+                    &hellip;
+                  </span>
+                </li>
+              }
+              else if (pageItem.Value == Model.Page)
+              {
+                <li>
+                  <span
+                    aria-current="page"
+                    class="cal-mono inline-flex h-8 min-w-8 items-center justify-center rounded-full border border-cal-cta bg-cal-cta px-2.5 text-xs font-semibold text-cal-cta-fg shadow-[inset_0_1px_0_rgba(255,255,255,0.18)]">
+                    @pageItem.Value
+                  </span>
+                </li>
+              }
+              else
+              {
+                <li>
+                  <a
+                    asp-controller="Posts"
+                    asp-action="Index"
+                    asp-route-q="@Model.SearchQuery"
+                    asp-route-category="@Model.SelectedCategory"
+                    asp-route-skill="@Model.SelectedSkill"
+                    asp-route-status="@Model.SelectedStatus"
+                    asp-route-page="@pageItem.Value"
+                    aria-label="Go to page @pageItem.Value"
+                    class="cal-mono inline-flex h-8 min-w-8 items-center justify-center rounded-full border border-transparent px-2.5 text-xs font-medium text-cal-ink-secondary transition-colors hover:border-cal-border hover:bg-cal-surface-subtle hover:text-cal-ink">
+                    @pageItem.Value
+                  </a>
+                </li>
+              }
+            }
+          </ol>
+
+          @if (Model.HasNextPage)
+          {
+            <a
+              asp-controller="Posts"
+              asp-action="Index"
+              asp-route-q="@Model.SearchQuery"
+              asp-route-category="@Model.SelectedCategory"
+              asp-route-skill="@Model.SelectedSkill"
+              asp-route-status="@Model.SelectedStatus"
+              asp-route-page="@(Model.Page + 1)"
+              rel="next"
+              class="cal-btn cal-btn-secondary cal-btn-sm">
+              <span>Next</span>
+              <svg class="h-3.5 w-3.5" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M6 3.5L10.5 8L6 12.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </a>
+          }
+          else
+          {
+            <span
+              aria-disabled="true"
+              class="cal-btn cal-btn-secondary cal-btn-sm pointer-events-none opacity-45">
+              <span>Next</span>
+              <svg class="h-3.5 w-3.5" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M6 3.5L10.5 8L6 12.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </span>
+          }
+        </div>
+      </nav>
+    }
+  }
+  else
+  {
+    string emptyActionText = Model.HasActiveFilters ? "Reset all filters" : "Post a squad";
+    string? emptyActionHref = Model.HasActiveFilters
+      ? Url.Action("Index", "Posts")
+      : Url.Action("Create", "Posts");
+
+    <partial
+      name="Partials/_EmptyState"
+      model='new EmptyStateViewModel(
+        "No squads match your current filters",
+        "Try clearing a category, skill tag, or search keyword, or publish your own squad so teammates can apply.",
+        emptyActionText,
+        emptyActionHref)' />
+  }
+</section>
