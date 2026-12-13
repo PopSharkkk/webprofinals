@@ -1,0 +1,353 @@
+@using System.Globalization
+@model ProfileViewModel
+@{
+  ViewData["Title"] = Model.IsOwnProfile ? "Profile" : $"{Model.FullName} - Profile";
+
+  bool hasValidGitHub = !string.IsNullOrWhiteSpace(Model.GitHubUrl)
+    && Uri.TryCreate(Model.GitHubUrl, UriKind.Absolute, out Uri? gitHubUri)
+    && (gitHubUri.Scheme == Uri.UriSchemeHttp || gitHubUri.Scheme == Uri.UriSchemeHttps);
+
+  bool hasValidPortfolio = !string.IsNullOrWhiteSpace(Model.PortfolioUrl)
+    && Uri.TryCreate(Model.PortfolioUrl, UriKind.Absolute, out Uri? portfolioUri)
+    && (portfolioUri.Scheme == Uri.UriSchemeHttp || portfolioUri.Scheme == Uri.UriSchemeHttps);
+
+  string academicMeta = (Model.Major, Model.BatchYear) switch
+  {
+    ({ Length: > 0 } major, int batch) => $"{major} · Batch {batch.ToString(CultureInfo.InvariantCulture)}",
+    ({ Length: > 0 } major, null) => major,
+    (_, int batch) => $"Batch {batch.ToString(CultureInfo.InvariantCulture)}",
+    _ => "Academic details not added yet"
+  };
+
+  int advancedCount = Model.Skills.Count(s => string.Equals(s.Proficiency, "advanced", StringComparison.OrdinalIgnoreCase));
+  int intermediateCount = Model.Skills.Count(s => string.Equals(s.Proficiency, "intermediate", StringComparison.OrdinalIgnoreCase));
+  int beginnerCount = Model.Skills.Count(s => string.Equals(s.Proficiency, "beginner", StringComparison.OrdinalIgnoreCase));
+}
+
+<div class="space-y-6">
+  <!-- Top Bar -->
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div class="flex items-center gap-2 text-xs text-cal-ink-muted">
+      @if (Model.IsOwnProfile)
+      {
+        <a asp-controller="Dashboard" asp-action="Index" class="hover:text-cal-ink">Workspace</a>
+        <span aria-hidden="true">/</span>
+        <span class="font-medium text-cal-ink">Student Profile</span>
+      }
+      else
+      {
+        <a asp-controller="Posts" asp-action="Index" class="inline-flex items-center gap-1.5 hover:text-cal-ink">
+          <svg class="h-3.5 w-3.5" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M12.5 8H3.5M7 4.5L3.5 8L7 11.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <span>Back to Explore</span>
+        </a>
+      }
+    </div>
+
+    @if (Model.IsOwnProfile)
+    {
+      <a asp-controller="Profile" asp-action="Edit" class="cal-btn cal-btn-primary cal-btn-sm">
+        <svg class="h-3.5 w-3.5" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <path d="M11.2 2.8a1.4 1.4 0 0 1 2 2L5.6 12.4l-2.8.8.8-2.8 7.6-7.6Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" />
+        </svg>
+        <span>Edit Profile</span>
+      </a>
+    }
+  </div>
+
+  <!-- Main 2-Column Cal.com Profile Architecture -->
+  <div class="grid grid-cols-1 gap-6 lg:grid-cols-[350px_minmax(0,1fr)] lg:items-start">
+    <!-- Left Column: Student Identity Card -->
+    <aside class="cal-frame overflow-hidden">
+      <!-- Architectural Dotted Banner -->
+      <div class="relative flex h-24 items-start justify-end border-b border-cal-border bg-cal-canvas-muted bg-cal-grid p-4">
+        @if (Model.IsOpenToTeam)
+        {
+          <span class="cal-badge cal-badge-emerald shadow-xs">
+            <span class="h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true"></span>
+            <span>Open to Team</span>
+          </span>
+        }
+        else
+        {
+          <span class="cal-badge cal-badge-neutral shadow-xs">
+            <span class="h-2 w-2 rounded-full bg-neutral-400 dark:bg-neutral-500" aria-hidden="true"></span>
+            <span>Not looking right now</span>
+          </span>
+        }
+      </div>
+
+      <!-- Identity Body -->
+      <div class="px-6 pb-6">
+        <div class="relative z-10 -mt-9 mb-4 flex items-end justify-between">
+          <span class="cal-avatar h-18 w-18 bg-cal-surface text-xl ring-4 ring-cal-surface">
+            @Model.Initials
+          </span>
+          @if (!string.IsNullOrWhiteSpace(Model.Nrp))
+          {
+            <span class="cal-mono rounded-lg border border-cal-border bg-cal-surface-subtle px-2.5 py-1 text-xs font-medium text-cal-ink-secondary">
+              @Model.Nrp
+            </span>
+          }
+        </div>
+
+        <h1 class="cal-heading text-xl sm:text-2xl">@Model.FullName</h1>
+        <p class="cal-mono mt-0.5 text-xs text-cal-ink-muted">@($"@{Model.Username}")</p>
+
+        <div class="mt-3 flex items-center gap-2 text-xs text-cal-ink-secondary">
+          <svg class="h-4 w-4 shrink-0 text-cal-ink-muted" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M10 3.5L2.5 7.25L10 11L17.5 7.25L10 3.5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" />
+            <path d="M5.25 9.25V13.5C5.25 14.75 7.4 16 10 16C12.6 16 14.75 14.75 14.75 13.5V9.25" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <span>@academicMeta</span>
+        </div>
+
+        <!-- Bio -->
+        <div class="mt-4 border-t border-cal-border-subtle pt-4">
+          @if (!string.IsNullOrWhiteSpace(Model.Bio))
+          {
+            <p class="whitespace-pre-line text-sm leading-relaxed text-cal-ink-secondary">@Model.Bio</p>
+          }
+          else
+          {
+            <p class="text-sm italic text-cal-ink-muted">
+              @(Model.IsOwnProfile
+                ? "No bio added yet. Add a short intro about what you build and competitions you target."
+                : "This student has not written a bio yet.")
+            </p>
+          }
+        </div>
+
+        <!-- External Link Pills -->
+        @if (hasValidGitHub || hasValidPortfolio)
+        {
+          <div class="mt-5 flex flex-wrap gap-2">
+            @if (hasValidGitHub)
+            {
+              <a
+                href="@Model.GitHubUrl"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="cal-btn cal-btn-secondary cal-btn-sm">
+                <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                  <path fill-rule="evenodd" clip-rule="evenodd" d="M10 2a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.35c-2.23.48-2.7-.95-2.7-.95-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.72 1.22 1.88.87 2.34.67.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.22 2.2.82a7.66 7.66 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.66 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 10 2Z" />
+                </svg>
+                <span>GitHub</span>
+                <svg class="h-3 w-3 text-cal-ink-muted" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <path d="M5.5 10.5L10.5 5.5M6.5 5.5H10.5V9.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </a>
+            }
+
+            @if (hasValidPortfolio)
+            {
+              <a
+                href="@Model.PortfolioUrl"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="cal-btn cal-btn-secondary cal-btn-sm">
+                <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                  <circle cx="10" cy="10" r="7" stroke="currentColor" stroke-width="1.5" />
+                  <path d="M3.5 10H16.5M10 3C11.9 5.05 12.95 7.45 12.95 10C12.95 12.55 11.9 14.95 10 17C8.1 14.95 7.05 12.55 7.05 10C7.05 7.45 8.1 5.05 10 3Z" stroke="currentColor" stroke-width="1.5" />
+                </svg>
+                <span>Portfolio</span>
+                <svg class="h-3 w-3 text-cal-ink-muted" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <path d="M5.5 10.5L10.5 5.5M6.5 5.5H10.5V9.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </a>
+            }
+          </div>
+        }
+
+        <!-- Mini Stats -->
+        <div class="mt-6 grid grid-cols-2 gap-2.5 border-t border-cal-border-subtle pt-5">
+          <div class="rounded-xl border border-cal-border bg-cal-surface-subtle px-3.5 py-2.5">
+            <p class="cal-heading cal-mono text-xl">@Model.OwnedSquadsCount</p>
+            <p class="text-[11px] font-medium text-cal-ink-muted">Squads led</p>
+          </div>
+          <div class="rounded-xl border border-cal-border bg-cal-surface-subtle px-3.5 py-2.5">
+            <p class="cal-heading cal-mono text-xl">@Model.ActiveApplicationsCount</p>
+            <p class="text-[11px] font-medium text-cal-ink-muted">Active apps</p>
+          </div>
+        </div>
+
+        @if (Model.IsOwnProfile)
+        {
+          <div class="mt-5">
+            <a asp-controller="Profile" asp-action="Edit" class="cal-btn cal-btn-primary w-full">
+              Edit Profile &amp; Skills
+            </a>
+          </div>
+        }
+
+        <p class="cal-mono mt-4 text-center text-[11px] text-cal-ink-muted">
+          Member since @Model.CreatedAt.ToString("MMM yyyy", CultureInfo.InvariantCulture)
+        </p>
+      </div>
+    </aside>
+
+    <!-- Right Column: Skills Matrix + Academic Details -->
+    <div class="min-w-0 space-y-6">
+      <!-- Skills Matrix Card -->
+      <section class="cal-card p-6 sm:p-7">
+        <div class="flex flex-col gap-4 border-b border-cal-border-subtle pb-5 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <div class="flex items-center gap-2.5">
+              <h2 class="cal-heading text-lg sm:text-xl">Skills Matrix</h2>
+              <span class="cal-mono rounded-full border border-cal-border bg-cal-surface-subtle px-2.5 py-0.5 text-xs font-medium text-cal-ink-secondary">
+                @Model.Skills.Count @(Model.Skills.Count == 1 ? "skill" : "skills")
+              </span>
+            </div>
+            <p class="mt-1 text-sm text-cal-ink-muted">
+              Verified disciplines grouped by domain with self-assessed proficiency.
+            </p>
+          </div>
+
+          <!-- 3-Dot Proficiency Legend -->
+          <div class="flex flex-wrap items-center gap-3 rounded-xl border border-cal-border bg-cal-surface-subtle px-3 py-2 text-[11px] font-medium text-cal-ink-secondary">
+            <span class="inline-flex items-center gap-1.5">
+              <span class="inline-flex gap-0.5" aria-hidden="true">
+                <span class="h-1.5 w-1.5 rounded-full bg-cal-ink"></span>
+                <span class="h-1.5 w-1.5 rounded-full bg-cal-ink opacity-20"></span>
+                <span class="h-1.5 w-1.5 rounded-full bg-cal-ink opacity-20"></span>
+              </span>
+              <span>Beginner</span>
+            </span>
+            <span class="inline-flex items-center gap-1.5">
+              <span class="inline-flex gap-0.5" aria-hidden="true">
+                <span class="h-1.5 w-1.5 rounded-full bg-cal-ink"></span>
+                <span class="h-1.5 w-1.5 rounded-full bg-cal-ink"></span>
+                <span class="h-1.5 w-1.5 rounded-full bg-cal-ink opacity-20"></span>
+              </span>
+              <span>Intermediate</span>
+            </span>
+            <span class="inline-flex items-center gap-1.5">
+              <span class="inline-flex gap-0.5" aria-hidden="true">
+                <span class="h-1.5 w-1.5 rounded-full bg-cal-ink"></span>
+                <span class="h-1.5 w-1.5 rounded-full bg-cal-ink"></span>
+                <span class="h-1.5 w-1.5 rounded-full bg-cal-ink"></span>
+              </span>
+              <span>Advanced</span>
+            </span>
+          </div>
+        </div>
+
+        @if (Model.SkillGroups.Count == 0)
+        {
+          <div class="mt-6">
+            <partial
+              name="Partials/_EmptyState"
+              model='new EmptyStateViewModel("No skills listed yet", Model.IsOwnProfile ? "Add your engineering, design, data, or business skills so competition squads can find and evaluate you quickly." : "This student has not added skills to their profile yet.", Model.IsOwnProfile ? "Add skills now" : null, Model.IsOwnProfile ? Url.Action("Edit", "Profile") : null)' />
+          </div>
+        }
+        else
+        {
+          <!-- Proficiency Summary Strip -->
+          <div class="mt-5 flex flex-wrap items-center gap-2 text-xs text-cal-ink-muted">
+            <span class="cal-mono rounded-full border border-cal-border bg-cal-surface px-2.5 py-1 text-cal-ink-secondary">
+              Advanced: @advancedCount
+            </span>
+            <span class="cal-mono rounded-full border border-cal-border bg-cal-surface px-2.5 py-1 text-cal-ink-secondary">
+              Intermediate: @intermediateCount
+            </span>
+            <span class="cal-mono rounded-full border border-cal-border bg-cal-surface px-2.5 py-1 text-cal-ink-secondary">
+              Beginner: @beginnerCount
+            </span>
+          </div>
+
+          <!-- Grouped Category Rows -->
+          <div class="mt-5 divide-y divide-cal-border-subtle">
+            @foreach (SkillCategoryGroupViewModel group in Model.SkillGroups)
+            {
+              string categoryKey = (group.Category ?? "other").Trim().ToLowerInvariant();
+              string categoryDotClass = categoryKey switch
+              {
+                "engineering" => "bg-sky-500",
+                "design" => "bg-pink-500",
+                "data_ai" => "bg-teal-500",
+                "business" => "bg-amber-500",
+                _ => "bg-neutral-400"
+              };
+
+              <div class="grid grid-cols-1 gap-3 py-4 first:pt-2 last:pb-0 sm:grid-cols-[160px_minmax(0,1fr)] sm:items-start">
+                <div class="flex items-center gap-2 pt-0.5">
+                  <span class="h-2 w-2 shrink-0 rounded-full @categoryDotClass" aria-hidden="true"></span>
+                  <h3 class="text-sm font-semibold text-cal-ink">@group.CategoryLabel</h3>
+                  <span class="cal-mono text-xs text-cal-ink-muted">@group.Skills.Count</span>
+                </div>
+
+                <div class="flex flex-wrap gap-2">
+                  @foreach (StudentSkillViewModel skill in group.Skills)
+                  {
+                    SkillBadgeViewModel badge = new(skill.SkillId, skill.SkillName, skill.Category, skill.Proficiency);
+                    string proficiencyLabel = (skill.Proficiency ?? "intermediate").Trim().ToLowerInvariant() switch
+                    {
+                      "beginner" => "Beginner",
+                      "advanced" => "Advanced",
+                      _ => "Intermediate"
+                    };
+
+                    <div class="inline-flex items-center gap-1.5 rounded-xl border border-cal-border-subtle bg-cal-surface-subtle/50 p-1 pr-2.5">
+                      <partial name="Partials/_SkillChip" model="badge" />
+                      <span class="cal-mono text-[11px] text-cal-ink-muted">@proficiencyLabel</span>
+                    </div>
+                  }
+                </div>
+              </div>
+            }
+          </div>
+        }
+      </section>
+
+      <!-- Academic & Account Details Card -->
+      <section class="cal-card p-6 sm:p-7">
+        <div class="flex items-center justify-between gap-3 border-b border-cal-border-subtle pb-4">
+          <h2 class="cal-heading text-base sm:text-lg">Student Details</h2>
+          @if (Model.IsOwnProfile)
+          {
+            <a asp-controller="Dashboard" asp-action="Index" class="text-xs font-medium text-cal-ink-secondary underline decoration-cal-border-strong underline-offset-4 hover:text-cal-ink">
+              Open Workspace
+            </a>
+          }
+        </div>
+
+        <dl class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div class="rounded-xl border border-cal-border-subtle bg-cal-surface-subtle/50 px-4 py-3">
+            <dt class="text-xs font-medium text-cal-ink-muted">NRP / Student ID</dt>
+            <dd class="cal-mono mt-1 text-sm font-medium text-cal-ink">
+              @(!string.IsNullOrWhiteSpace(Model.Nrp) ? Model.Nrp : "Not specified")
+            </dd>
+          </div>
+
+          <div class="rounded-xl border border-cal-border-subtle bg-cal-surface-subtle/50 px-4 py-3">
+            <dt class="text-xs font-medium text-cal-ink-muted">Major &amp; Batch</dt>
+            <dd class="mt-1 text-sm font-medium text-cal-ink">@academicMeta</dd>
+          </div>
+
+          <div class="rounded-xl border border-cal-border-subtle bg-cal-surface-subtle/50 px-4 py-3">
+            <dt class="text-xs font-medium text-cal-ink-muted">Team Availability</dt>
+            <dd class="mt-1 text-sm font-medium text-cal-ink">
+              @(Model.IsOpenToTeam ? "Open to joining a competition squad" : "Not actively looking right now")
+            </dd>
+          </div>
+
+          @if (Model.IsOwnProfile)
+          {
+            <div class="rounded-xl border border-cal-border-subtle bg-cal-surface-subtle/50 px-4 py-3">
+              <dt class="text-xs font-medium text-cal-ink-muted">Account Email</dt>
+              <dd class="cal-mono mt-1 truncate text-sm font-medium text-cal-ink">@Model.Email</dd>
+            </div>
+          }
+          else
+          {
+            <div class="rounded-xl border border-cal-border-subtle bg-cal-surface-subtle/50 px-4 py-3">
+              <dt class="text-xs font-medium text-cal-ink-muted">Username</dt>
+              <dd class="cal-mono mt-1 text-sm font-medium text-cal-ink">@($"@{Model.Username}")</dd>
+            </div>
+          }
+        </dl>
+      </section>
+    </div>
+  </div>
+</div>

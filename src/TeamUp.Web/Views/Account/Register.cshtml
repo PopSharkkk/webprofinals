@@ -1,0 +1,204 @@
+@model RegisterViewModel
+@{
+  ViewData["Title"] = "Create account";
+  ViewData["FullBleed"] = true;
+}
+
+<section class="relative flex min-h-[calc(100vh-10.5rem)] items-center justify-center bg-cal-canvas bg-cal-grid px-4 py-12 sm:px-6 sm:py-16">
+  <div
+    class="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_28%,var(--cal-canvas)_100%)]"
+    aria-hidden="true"></div>
+
+  <div class="relative z-10 w-full max-w-md">
+    <!-- Brand Header -->
+    <div class="text-center">
+      <a
+        asp-controller="Home"
+        asp-action="Index"
+        class="inline-flex items-center gap-2.5 rounded-xl text-cal-ink focus-visible:outline-offset-4">
+        <span class="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-cal-cta text-cal-cta-fg shadow-[inset_0_1px_0_rgba(255,255,255,0.18)]" aria-hidden="true">
+          <svg class="h-5 w-5" viewBox="0 0 20 20" fill="none">
+            <rect x="2.5" y="2.5" width="6.25" height="6.25" rx="1.5" fill="currentColor" />
+            <rect x="11.25" y="2.5" width="6.25" height="6.25" rx="1.5" stroke="currentColor" stroke-width="1.75" />
+            <rect x="2.5" y="11.25" width="6.25" height="6.25" rx="1.5" stroke="currentColor" stroke-width="1.75" />
+            <rect x="11.25" y="11.25" width="6.25" height="6.25" rx="1.5" fill="currentColor" />
+          </svg>
+        </span>
+        <span class="cal-heading text-xl tracking-tight">TeamUp</span>
+      </a>
+
+      <h1 class="cal-heading mt-5 text-2xl sm:text-[28px]">Create your account</h1>
+      <p class="mt-1.5 text-sm text-cal-ink-muted">
+        Set up your student profile to join hackathons, GEMASTIK, PKM, and course squads.
+      </p>
+    </div>
+
+    <!-- Main Auth Card -->
+    <div class="cal-frame mt-7 p-6 sm:p-8">
+      <div asp-validation-summary="ModelOnly" class="cal-alert-error mb-5"></div>
+
+      <form asp-controller="Account" asp-action="Register" method="post" autocomplete="off" class="space-y-4">
+        @Html.AntiForgeryToken()
+        <input type="hidden" asp-for="ReturnUrl" />
+
+        <div>
+          <label asp-for="FullName" class="cal-label">
+            Full name <span class="text-rose-600 dark:text-rose-400" aria-hidden="true">*</span>
+          </label>
+          <input
+            asp-for="FullName"
+            autocomplete="off"
+            placeholder="e.g. Nadia Putri"
+            class="cal-input" />
+          <span asp-validation-for="FullName" class="cal-error"></span>
+        </div>
+
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div>
+            <label asp-for="Username" class="cal-label">
+              Username <span class="text-rose-600 dark:text-rose-400" aria-hidden="true">*</span>
+            </label>
+            <input
+              asp-for="Username"
+              autocomplete="off"
+              autocapitalize="none"
+              autocorrect="off"
+              spellcheck="false"
+              placeholder="nadiaputri"
+              class="cal-input cal-mono" />
+            <span asp-validation-for="Username" class="cal-error"></span>
+          </div>
+
+          <div>
+            <label asp-for="Nrp" class="cal-label">NRP</label>
+            <input
+              asp-for="Nrp"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="5025231042"
+              class="cal-input cal-mono" />
+            <span asp-validation-for="Nrp" class="cal-error"></span>
+          </div>
+        </div>
+
+        <div>
+          <label asp-for="Email" class="cal-label">
+            Email address <span class="text-rose-600 dark:text-rose-400" aria-hidden="true">*</span>
+          </label>
+          <input
+            asp-for="Email"
+            type="email"
+            autocomplete="off"
+            autocapitalize="none"
+            autocorrect="off"
+            spellcheck="false"
+            placeholder="nadia@student.its.ac.id"
+            class="cal-input" />
+          <span asp-validation-for="Email" class="cal-error"></span>
+        </div>
+
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1fr)_120px]">
+          <div>
+            <label asp-for="Major" class="cal-label">Major</label>
+            <input
+              asp-for="Major"
+              autocomplete="off"
+              placeholder="Informatics Engineering"
+              class="cal-input" />
+            <span asp-validation-for="Major" class="cal-error"></span>
+          </div>
+
+          <div>
+            <label asp-for="BatchYear" class="cal-label">Batch</label>
+            <input
+              asp-for="BatchYear"
+              type="number"
+              min="2000"
+              max="2100"
+              placeholder="2023"
+              class="cal-input cal-mono" />
+            <span asp-validation-for="BatchYear" class="cal-error"></span>
+          </div>
+        </div>
+
+        <div class="border-t border-cal-border-subtle pt-4 space-y-4">
+          <div>
+            <label asp-for="Password" class="cal-label">
+              Password <span class="text-rose-600 dark:text-rose-400" aria-hidden="true">*</span>
+            </label>
+            <div data-password-wrapper class="relative">
+              <input
+                asp-for="Password"
+                type="password"
+                autocomplete="one-time-code"
+                placeholder="At least 8 characters"
+                class="cal-input pr-11" />
+              <button
+                type="button"
+                data-password-toggle
+                aria-pressed="false"
+                aria-label="Show password"
+                class="absolute inset-y-0 right-0 inline-flex w-10 items-center justify-center rounded-r-xl text-cal-ink-muted transition-colors hover:text-cal-ink">
+                <svg data-eye-open class="h-4 w-4" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                  <path d="M2.25 10C3.85 6.85 6.65 5 10 5C13.35 5 16.15 6.85 17.75 10C16.15 13.15 13.35 15 10 15C6.65 15 3.85 13.15 2.25 10Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" />
+                  <circle cx="10" cy="10" r="2.25" stroke="currentColor" stroke-width="1.5" />
+                </svg>
+                <svg data-eye-closed class="hidden h-4 w-4" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                  <path d="M3 3L17 17" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+                  <path d="M8.4 5.2C8.92 5.07 9.45 5 10 5C13.35 5 16.15 6.85 17.75 10C17.07 11.34 16.12 12.46 14.95 13.3M11.6 14.8C11.08 14.93 10.55 15 10 15C6.65 15 3.85 13.15 2.25 10C3.12 8.29 4.42 6.94 6.02 6.05" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </button>
+            </div>
+            <span asp-validation-for="Password" class="cal-error"></span>
+          </div>
+
+          <div>
+            <label asp-for="ConfirmPassword" class="cal-label">
+              Confirm password <span class="text-rose-600 dark:text-rose-400" aria-hidden="true">*</span>
+            </label>
+            <div data-password-wrapper class="relative">
+              <input
+                asp-for="ConfirmPassword"
+                type="password"
+                autocomplete="one-time-code"
+                placeholder="Re-enter your password"
+                class="cal-input pr-11" />
+              <button
+                type="button"
+                data-password-toggle
+                aria-pressed="false"
+                aria-label="Show confirm password"
+                class="absolute inset-y-0 right-0 inline-flex w-10 items-center justify-center rounded-r-xl text-cal-ink-muted transition-colors hover:text-cal-ink">
+                <svg data-eye-open class="h-4 w-4" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                  <path d="M2.25 10C3.85 6.85 6.65 5 10 5C13.35 5 16.15 6.85 17.75 10C16.15 13.15 13.35 15 10 15C6.65 15 3.85 13.15 2.25 10Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" />
+                  <circle cx="10" cy="10" r="2.25" stroke="currentColor" stroke-width="1.5" />
+                </svg>
+                <svg data-eye-closed class="hidden h-4 w-4" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                  <path d="M3 3L17 17" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+                  <path d="M8.4 5.2C8.92 5.07 9.45 5 10 5C13.35 5 16.15 6.85 17.75 10C17.07 11.34 16.12 12.46 14.95 13.3M11.6 14.8C11.08 14.93 10.55 15 10 15C6.65 15 3.85 13.15 2.25 10C3.12 8.29 4.42 6.94 6.02 6.05" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </button>
+            </div>
+            <span asp-validation-for="ConfirmPassword" class="cal-error"></span>
+          </div>
+        </div>
+
+        <button type="submit" class="cal-btn cal-btn-primary cal-btn-lg mt-2 w-full">
+          Create account
+        </button>
+      </form>
+    </div>
+
+    <!-- Switch to Login -->
+    <p class="mt-6 text-center text-sm text-cal-ink-muted">
+      Already have an account?
+      <a
+        asp-controller="Account"
+        asp-action="Login"
+        asp-route-returnUrl="@Model.ReturnUrl"
+        class="font-medium text-cal-ink underline decoration-cal-border-strong underline-offset-4 hover:decoration-cal-ink">
+        Sign in
+      </a>
+    </p>
+  </div>
+</section>

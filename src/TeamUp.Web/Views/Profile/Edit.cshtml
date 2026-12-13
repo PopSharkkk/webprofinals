@@ -1,0 +1,382 @@
+@model EditProfileViewModel
+@{
+  ViewData["Title"] = "Edit Profile";
+
+  int selectedSkillsCount = Model.Skills.Count(s => s.IsSelected);
+  int bioLength = Model.Bio?.Length ?? 0;
+
+  string[] canonicalCategories = ["engineering", "design", "data_ai", "business", "other"];
+  List<(string Key, string Label, List<(int Index, StudentSkillInputModel Skill)> Items)> skillGroups = [];
+
+  foreach (string key in canonicalCategories)
+  {
+    List<(int Index, StudentSkillInputModel Skill)> matches = [];
+    for (int i = 0; i < Model.Skills.Count; i++)
+    {
+      if (string.Equals(Model.Skills[i].Category, key, StringComparison.OrdinalIgnoreCase))
+      {
+        matches.Add((i, Model.Skills[i]));
+      }
+    }
+
+    if (matches.Count > 0)
+    {
+      string label = !string.IsNullOrWhiteSpace(matches[0].Skill.CategoryLabel)
+        ? matches[0].Skill.CategoryLabel
+        : key switch
+        {
+          "engineering" => "Engineering",
+          "design" => "Design",
+          "data_ai" => "Data & AI",
+          "business" => "Business",
+          _ => "Other"
+        };
+      skillGroups.Add((key, label, matches));
+    }
+  }
+
+  // Catch any additional custom categories not in canonicalCategories
+  HashSet<string> includedKeys = new(canonicalCategories, StringComparer.OrdinalIgnoreCase);
+  Dictionary<string, List<(int Index, StudentSkillInputModel Skill)>> extraGroups = new(StringComparer.OrdinalIgnoreCase);
+  for (int i = 0; i < Model.Skills.Count; i++)
+  {
+    string cat = string.IsNullOrWhiteSpace(Model.Skills[i].Category) ? "other" : Model.Skills[i].Category;
+    if (!includedKeys.Contains(cat))
+    {
+      if (!extraGroups.TryGetValue(cat, out List<(int Index, StudentSkillInputModel Skill)>? list))
+      {
+        list = [];
+        extraGroups[cat] = list;
+      }
+      list.Add((i, Model.Skills[i]));
+    }
+  }
+
+  foreach (KeyValuePair<string, List<(int Index, StudentSkillInputModel Skill)>> extra in extraGroups)
+  {
+    string label = !string.IsNullOrWhiteSpace(extra.Value[0].Skill.CategoryLabel)
+      ? extra.Value[0].Skill.CategoryLabel
+      : extra.Key;
+    skillGroups.Add((extra.Key, label, extra.Value));
+  }
+}
+
+<div class="space-y-8">
+  <!-- Header -->
+  <div class="flex flex-col gap-4 border-b border-cal-border pb-6 sm:flex-row sm:items-end sm:justify-between">
+    <div class="space-y-1.5">
+      <div class="flex items-center gap-2 text-xs text-cal-ink-muted">
+        <a asp-controller="Profile" asp-action="Index" class="hover:text-cal-ink">Profile</a>
+        <span aria-hidden="true">/</span>
+        <span class="font-medium text-cal-ink">Edit Settings</span>
+      </div>
+      <h1 class="cal-heading text-2xl sm:text-3xl">Profile Settings</h1>
+      <p class="max-w-2xl text-sm text-cal-ink-muted">
+        Keep your academic identity, links, team availability, and skill proficiencies accurate for squad matchmaking.
+      </p>
+    </div>
+
+    <a asp-controller="Profile" asp-action="Index" class="cal-btn cal-btn-secondary cal-btn-sm self-start sm:self-auto">
+      Back to Profile
+    </a>
+  </div>
+
+  <form asp-controller="Profile" asp-action="Edit" method="post" autocomplete="off" class="space-y-8">
+    @Html.AntiForgeryToken()
+
+    <div asp-validation-summary="ModelOnly" class="cal-alert-error"></div>
+
+    <!-- Section 1: Personal Details -->
+    <section class="grid grid-cols-1 gap-6 border-b border-cal-border pb-8 lg:grid-cols-[280px_minmax(0,1fr)] lg:gap-10">
+      <div class="space-y-1.5">
+        <h2 class="cal-heading text-base">Personal details</h2>
+        <p class="text-sm leading-relaxed text-cal-ink-muted">
+          Displayed on your public student profile, squads you lead, and incoming join request cards.
+        </p>
+      </div>
+
+      <div class="cal-card space-y-5 p-5 sm:p-6">
+        <div>
+          <label asp-for="FullName" class="cal-label">
+            Full name <span class="text-rose-600 dark:text-rose-400" aria-hidden="true">*</span>
+          </label>
+          <input
+            asp-for="FullName"
+            autocomplete="off"
+            placeholder="e.g. Rinaltra Nabasa"
+            class="cal-input" />
+          <span asp-validation-for="FullName" class="cal-error"></span>
+        </div>
+
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div>
+            <label asp-for="Nrp" class="cal-label">NRP / Student ID</label>
+            <input
+              asp-for="Nrp"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="e.g. 5025231001"
+              class="cal-input cal-mono" />
+            <span asp-validation-for="Nrp" class="cal-error"></span>
+          </div>
+
+          <div>
+            <label asp-for="BatchYear" class="cal-label">Batch year</label>
+            <input
+              asp-for="BatchYear"
+              type="number"
+              min="2000"
+              max="2100"
+              placeholder="e.g. 2023"
+              class="cal-input cal-mono" />
+            <span asp-validation-for="BatchYear" class="cal-error"></span>
+          </div>
+        </div>
+
+        <div>
+          <label asp-for="Major" class="cal-label">Major / Department</label>
+          <input
+            asp-for="Major"
+            placeholder="e.g. Informatics Engineering"
+            class="cal-input" />
+          <span asp-validation-for="Major" class="cal-error"></span>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between gap-2">
+            <label asp-for="Bio" class="cal-label">Bio</label>
+            <span class="cal-mono mb-1.5 text-[11px] text-cal-ink-muted">
+              <span data-bio-count>@bioLength</span>/600
+            </span>
+          </div>
+          <textarea
+            asp-for="Bio"
+            rows="4"
+            maxlength="600"
+            data-bio-input
+            placeholder="Summarize your technical focus, favorite competition tracks (GEMASTIK, PKM, hackathons), and how you collaborate."
+            class="cal-textarea"></textarea>
+          <span asp-validation-for="Bio" class="cal-error"></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 2: External Links & Availability -->
+    <section class="grid grid-cols-1 gap-6 border-b border-cal-border pb-8 lg:grid-cols-[280px_minmax(0,1fr)] lg:gap-10">
+      <div class="space-y-1.5">
+        <h2 class="cal-heading text-base">Links &amp; availability</h2>
+        <p class="text-sm leading-relaxed text-cal-ink-muted">
+          Add verifiable code or portfolio links and toggle whether you are open to team invitations.
+        </p>
+      </div>
+
+      <div class="cal-card space-y-5 p-5 sm:p-6">
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div>
+            <label asp-for="GitHubUrl" class="cal-label">GitHub URL</label>
+            <input
+              asp-for="GitHubUrl"
+              type="url"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="https://github.com/username"
+              class="cal-input" />
+            <span asp-validation-for="GitHubUrl" class="cal-error"></span>
+          </div>
+
+          <div>
+            <label asp-for="PortfolioUrl" class="cal-label">Portfolio URL</label>
+            <input
+              asp-for="PortfolioUrl"
+              type="url"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="https://yourportfolio.dev"
+              class="cal-input" />
+            <span asp-validation-for="PortfolioUrl" class="cal-error"></span>
+          </div>
+        </div>
+
+        <!-- Cal.com-style Toggle Switch for IsOpenToTeam -->
+        <div class="cal-panel flex items-center justify-between gap-4 p-4">
+          <div class="space-y-0.5">
+            <label for="IsOpenToTeam" class="cursor-pointer text-sm font-semibold text-cal-ink">
+              Open to join a team
+            </label>
+            <p class="text-xs leading-relaxed text-cal-ink-muted">
+              Shows an emerald <span class="font-medium text-cal-ink">Open to Team</span> badge on your profile so squad leads know you are available.
+            </p>
+          </div>
+
+          <label class="inline-flex shrink-0 cursor-pointer items-center" aria-label="Toggle open to team status">
+            <input
+              type="checkbox"
+              id="IsOpenToTeam"
+              name="IsOpenToTeam"
+              value="true"
+              checked="@(Model.IsOpenToTeam ? "checked" : null)"
+              class="sr-only" />
+            <span class="cal-switch" aria-hidden="true">
+              <span class="cal-switch-thumb"></span>
+            </span>
+            <input type="hidden" name="IsOpenToTeam" value="false" />
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 3: Skills & Proficiency Picker -->
+    <section class="grid grid-cols-1 gap-6 lg:grid-cols-[280px_minmax(0,1fr)] lg:gap-10">
+      <div class="space-y-2">
+        <h2 class="cal-heading text-base">Skills &amp; proficiency</h2>
+        <p class="text-sm leading-relaxed text-cal-ink-muted">
+          Check the skills you bring to a squad and pick your comfort level for each selected skill.
+        </p>
+        <div class="pt-1">
+          <span class="cal-badge cal-badge-neutral">
+            <span class="cal-mono font-semibold text-cal-ink" data-selected-skills-count>@selectedSkillsCount</span>
+            <span>selected</span>
+          </span>
+        </div>
+      </div>
+
+      <div class="cal-card space-y-6 p-5 sm:p-6">
+        @if (skillGroups.Count == 0)
+        {
+          <p class="text-sm text-cal-ink-muted">
+            No catalog skills are available right now. Save your profile details and check back later.
+          </p>
+        }
+        else
+        {
+          @foreach ((string Key, string Label, List<(int Index, StudentSkillInputModel Skill)> Items) group in skillGroups)
+          {
+            string categoryDotClass = group.Key.ToLowerInvariant() switch
+            {
+              "engineering" => "bg-sky-500",
+              "design" => "bg-pink-500",
+              "data_ai" => "bg-teal-500",
+              "business" => "bg-amber-500",
+              _ => "bg-neutral-400"
+            };
+
+            <fieldset class="space-y-3 border-b border-cal-border-subtle pb-6 last:border-b-0 last:pb-0">
+              <legend class="flex items-center gap-2 text-sm font-semibold text-cal-ink">
+                <span class="h-2 w-2 rounded-full @categoryDotClass" aria-hidden="true"></span>
+                <span>@group.Label</span>
+                <span class="cal-mono text-xs font-normal text-cal-ink-muted">@group.Items.Count</span>
+              </legend>
+
+              <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                @foreach ((int Index, StudentSkillInputModel Skill) entry in group.Items)
+                {
+                  int idx = entry.Index;
+                  StudentSkillInputModel skill = entry.Skill;
+                  string checkboxId = $"Skills_{idx}__IsSelected";
+                  string proficiencyId = $"Skills_{idx}__Proficiency";
+                  string currentLevel = string.IsNullOrWhiteSpace(skill.Proficiency)
+                    ? "intermediate"
+                    : skill.Proficiency.Trim().ToLowerInvariant();
+
+                  <div
+                    data-skill-item
+                    class="flex items-center justify-between gap-2.5 rounded-xl border border-cal-border bg-cal-surface px-3.5 py-2.5 transition-colors has-[:checked]:border-cal-border-strong has-[:checked]:bg-cal-surface-subtle">
+                    <input type="hidden" name="Skills[@idx].SkillId" value="@skill.SkillId" />
+                    <input type="hidden" name="Skills[@idx].SkillName" value="@skill.SkillName" />
+                    <input type="hidden" name="Skills[@idx].Category" value="@skill.Category" />
+                    <input type="hidden" name="Skills[@idx].CategoryLabel" value="@skill.CategoryLabel" />
+
+                    <label for="@checkboxId" class="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5">
+                      <input
+                        type="checkbox"
+                        id="@checkboxId"
+                        name="Skills[@idx].IsSelected"
+                        value="true"
+                        checked="@(skill.IsSelected ? "checked" : null)"
+                        data-skill-checkbox
+                        class="h-4 w-4 shrink-0 cursor-pointer rounded border-cal-border-strong accent-neutral-900 dark:accent-neutral-100" />
+                      <span class="truncate text-sm font-medium text-cal-ink">@skill.SkillName</span>
+                    </label>
+                    <input type="hidden" name="Skills[@idx].IsSelected" value="false" />
+
+                    <select
+                      id="@proficiencyId"
+                      name="Skills[@idx].Proficiency"
+                      aria-label="Proficiency for @skill.SkillName"
+                      data-skill-proficiency
+                      class="cal-select w-auto shrink-0 rounded-lg px-2.5 py-1 text-xs @(skill.IsSelected ? string.Empty : "opacity-60")">
+                      <option value="beginner" selected="@(string.Equals(currentLevel, "beginner", StringComparison.Ordinal) ? "selected" : null)">Beginner</option>
+                      <option value="intermediate" selected="@(string.Equals(currentLevel, "intermediate", StringComparison.Ordinal) ? "selected" : null)">Intermediate</option>
+                      <option value="advanced" selected="@(string.Equals(currentLevel, "advanced", StringComparison.Ordinal) ? "selected" : null)">Advanced</option>
+                    </select>
+                  </div>
+                }
+              </div>
+            </fieldset>
+          }
+        }
+      </div>
+    </section>
+
+    <!-- Bottom Submit Bar -->
+    <div class="flex flex-wrap items-center justify-end gap-3 border-t border-cal-border pt-6">
+      <a asp-controller="Profile" asp-action="Index" class="cal-btn cal-btn-secondary">
+        Cancel
+      </a>
+      <button type="submit" class="cal-btn cal-btn-primary">
+        Save Changes
+      </button>
+    </div>
+  </form>
+</div>
+
+@section Scripts {
+  <script>
+    (function () {
+      const countEl = document.querySelector("[data-selected-skills-count]");
+      const checkboxes = Array.from(document.querySelectorAll("[data-skill-checkbox]"));
+
+      function syncSkillUi() {
+        let selected = 0;
+        checkboxes.forEach(function (box) {
+          if (box.checked) {
+            selected += 1;
+          }
+          const item = box.closest("[data-skill-item]");
+          const select = item ? item.querySelector("[data-skill-proficiency]") : null;
+          if (select) {
+            select.classList.toggle("opacity-60", !box.checked);
+          }
+        });
+        if (countEl) {
+          countEl.textContent = String(selected);
+        }
+      }
+
+      checkboxes.forEach(function (box) {
+        box.addEventListener("change", syncSkillUi);
+      });
+
+      document.querySelectorAll("[data-skill-proficiency]").forEach(function (select) {
+        select.addEventListener("change", function () {
+          const item = select.closest("[data-skill-item]");
+          const box = item ? item.querySelector("[data-skill-checkbox]") : null;
+          if (box && !box.checked) {
+            box.checked = true;
+            syncSkillUi();
+          }
+        });
+      });
+
+      const bioInput = document.querySelector("[data-bio-input]");
+      const bioCount = document.querySelector("[data-bio-count]");
+      if (bioInput && bioCount) {
+        bioInput.addEventListener("input", function () {
+          bioCount.textContent = String(bioInput.value.length);
+        });
+      }
+
+      syncSkillUi();
+    })();
+  </script>
+}
