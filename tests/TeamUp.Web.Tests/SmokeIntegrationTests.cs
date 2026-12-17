@@ -1,5 +1,7 @@
 using System.Data.Common;
+using System.Globalization;
 using System.Net;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -44,7 +46,7 @@ public sealed class SmokeIntegrationTests : IClassFixture<TeamUpWebApplicationFa
     }
 
     [Fact]
-    public async Task AppDbContext_EnablesSqliteForeignKeys()
+    public async Task AppDbContext_EnablesSqliteForeignKeysAndWalMode()
     {
         using IServiceScope scope = _factory.Services.CreateScope();
         AppDbContext db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -55,23 +57,38 @@ public sealed class SmokeIntegrationTests : IClassFixture<TeamUpWebApplicationFa
             await connection.OpenAsync();
         }
 
-        await using DbCommand command = connection.CreateCommand();
-        command.CommandText = "PRAGMA foreign_keys;";
-        object? result = await command.ExecuteScalarAsync();
+        await using DbCommand fkCommand = connection.CreateCommand();
+        fkCommand.CommandText = "PRAGMA foreign_keys;";
+        object? fkResult = await fkCommand.ExecuteScalarAsync();
+        Assert.Equal(1L, Convert.ToInt64(fkResult, CultureInfo.InvariantCulture));
 
-        Assert.Equal(1L, Convert.ToInt64(result, System.Globalization.CultureInfo.InvariantCulture));
+        await using DbCommand walCommand = connection.CreateCommand();
+        walCommand.CommandText = "PRAGMA journal_mode;";
+        object? walResult = await walCommand.ExecuteScalarAsync();
+        Assert.Equal("wal", walResult?.ToString(), StringComparer.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void Startup_CreatesDataProtectionKeysDirectory()
+    {
+        using HttpClient _ = _factory.CreateClient();
+        Assert.True(Directory.Exists(_factory.KeysDirectory));
     }
 }
 
 public sealed class TeamUpWebApplicationFactory : WebApplicationFactory<Program>
 {
-    private readonly string _dbPath = Path.Combine(
+    private readonly string _tempDir = Path.Combine(
         Path.GetTempPath(),
-        $"teamup-test-{Guid.NewGuid():N}.db");
+        $"teamup-test-{Guid.NewGuid():N}");
 
-    public TeamUpWebApplicationFactory()
+    public string DbPath => Path.Combine(_tempDir, "teamup.db");
+
+    public string KeysDirectory => Path.Combine(_tempDir, "keys");
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
-        Environment.SetEnvironmentVariable("DB_PATH", _dbPath);
+        builder.UseSetting("DB_PATH", DbPath);
     }
 
     protected override void Dispose(bool disposing)
@@ -80,19 +97,18 @@ public sealed class TeamUpWebApplicationFactory : WebApplicationFactory<Program>
 
         if (disposing)
         {
-            Environment.SetEnvironmentVariable("DB_PATH", null);
             SqliteConnection.ClearAllPools();
-            DeleteIfExists(_dbPath);
-            DeleteIfExists($"{_dbPath}-wal");
-            DeleteIfExists($"{_dbPath}-shm");
-        }
-    }
-
-    private static void DeleteIfExists(string path)
-    {
-        if (File.Exists(path))
-        {
-            File.Delete(path);
+            if (Directory.Exists(_tempDir))
+            {
+                try
+                {
+                    Directory.Delete(_tempDir, recursive: true);
+                }
+                catch (IOException)
+                {
+                    // Best-effort cleanup if SQLite file handle is still closing on teardown.
+                }
+            }
         }
     }
 }
