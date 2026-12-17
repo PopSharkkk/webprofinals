@@ -1,35 +1,37 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TeamUp.Web.Services;
 using TeamUp.Web.ViewModels;
 
 namespace TeamUp.Web.Controllers;
 
-public sealed class DashboardController(FrontendMockDataService mockData) : TeamUpControllerBase(mockData)
+[Authorize]
+public sealed class DashboardController(
+    ITeamUpQueryService queryService,
+    IMatchmakingService matchmakingService) : TeamUpControllerBase(queryService)
 {
-    // TODO(Backend): Protect with [Authorize] and back with EF Core workspace queries.
     [HttpGet("/Dashboard")]
-    public IActionResult Index([FromQuery] string? tab = null)
+    public async Task<IActionResult> Index([FromQuery] string? tab = null, CancellationToken cancellationToken = default)
     {
         if (CurrentUserId is null)
         {
-            return RedirectToLogin("Sign in or use Quick Demo Sign-In to open your workspace.");
+            return Challenge();
         }
 
-        DashboardViewModel model = MockData.GetDashboard(CurrentUserId.Value, tab);
+        DashboardViewModel model = await QueryService.GetDashboardAsync(CurrentUserId.Value, tab, cancellationToken);
         return View(model);
     }
 
-    // TODO(Backend): Replace with EF Core owner-checked join_requests accept transaction.
     [HttpPost("/Dashboard/AcceptRequest/{id:int}")]
     [ValidateAntiForgeryToken]
-    public IActionResult AcceptRequest(int id)
+    public async Task<IActionResult> AcceptRequest(int id, CancellationToken cancellationToken)
     {
         if (CurrentUserId is null)
         {
-            return RedirectToLogin("Sign in to review incoming requests.");
+            return Challenge();
         }
 
-        ServiceResult result = MockData.ReviewJoinRequest(id, CurrentUserId.Value, accept: true);
+        ServiceResult result = await matchmakingService.ReviewJoinRequestAsync(id, CurrentUserId.Value, accept: true, cancellationToken);
         if (result.Succeeded)
         {
             SetToastSuccess(result.Message);
@@ -42,17 +44,16 @@ public sealed class DashboardController(FrontendMockDataService mockData) : Team
         return RedirectToAction(nameof(Index), new { tab = "incoming" });
     }
 
-    // TODO(Backend): Replace with EF Core owner-checked join_requests reject transaction.
     [HttpPost("/Dashboard/RejectRequest/{id:int}")]
     [ValidateAntiForgeryToken]
-    public IActionResult RejectRequest(int id)
+    public async Task<IActionResult> RejectRequest(int id, CancellationToken cancellationToken)
     {
         if (CurrentUserId is null)
         {
-            return RedirectToLogin("Sign in to review incoming requests.");
+            return Challenge();
         }
 
-        ServiceResult result = MockData.ReviewJoinRequest(id, CurrentUserId.Value, accept: false);
+        ServiceResult result = await matchmakingService.ReviewJoinRequestAsync(id, CurrentUserId.Value, accept: false, cancellationToken);
         if (result.Succeeded)
         {
             SetToastInfo(result.Message);
@@ -65,17 +66,16 @@ public sealed class DashboardController(FrontendMockDataService mockData) : Team
         return RedirectToAction(nameof(Index), new { tab = "incoming" });
     }
 
-    // TODO(Backend): Replace with EF Core applicant-checked join_requests withdraw update.
     [HttpPost("/Dashboard/WithdrawRequest/{id:int}")]
     [ValidateAntiForgeryToken]
-    public IActionResult WithdrawRequest(int id)
+    public async Task<IActionResult> WithdrawRequest(int id, CancellationToken cancellationToken)
     {
         if (CurrentUserId is null)
         {
-            return RedirectToLogin("Sign in to manage your applications.");
+            return Challenge();
         }
 
-        ServiceResult result = MockData.WithdrawJoinRequest(id, CurrentUserId.Value);
+        ServiceResult result = await matchmakingService.WithdrawJoinRequestAsync(id, CurrentUserId.Value, cancellationToken);
         if (result.Succeeded)
         {
             SetToastInfo(result.Message);

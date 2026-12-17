@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using TeamUp.Web.Data;
 using TeamUp.Web.Domain;
+using TeamUp.Web.Services;
 using TeamUp.Web.ViewModels;
 using SignInResult = Microsoft.AspNetCore.Identity.SignInResult;
 
@@ -13,7 +14,8 @@ namespace TeamUp.Web.Controllers;
 public sealed class AccountController(
     UserManager<ApplicationUser> userManager,
     SignInManager<ApplicationUser> signInManager,
-    AppDbContext db) : TeamUpControllerBase(db)
+    AppDbContext db,
+    ITeamUpQueryService queryService) : TeamUpControllerBase(queryService)
 {
     [HttpGet("/Account/Login")]
     [SuppressMessage("Design", "CA1054:URI-like parameters should not be strings", Justification = "ASP.NET Core MVC local redirect URL parameter.")]
@@ -77,9 +79,9 @@ public sealed class AccountController(
         DateTime now = DateTime.UtcNow;
         user.LastLoginAt = now;
         user.UpdatedAt = now;
-        await Db.SaveChangesAsync(cancellationToken);
+        await db.SaveChangesAsync(cancellationToken);
 
-        string displayName = await Db.StudentProfiles
+        string displayName = await db.StudentProfiles
             .AsNoTracking()
             .Where(p => p.UserId == user.Id)
             .Select(p => p.FullName)
@@ -134,7 +136,7 @@ public sealed class AccountController(
             return View(model);
         }
 
-        if (nrp is not null && await Db.StudentProfiles.AsNoTracking().AnyAsync(p => p.Nrp == nrp, cancellationToken))
+        if (nrp is not null && await db.StudentProfiles.AsNoTracking().AnyAsync(p => p.Nrp == nrp, cancellationToken))
         {
             ModelState.AddModelError(nameof(model.Nrp), "That NRP is already registered to another student profile.");
             return View(model);
@@ -151,7 +153,7 @@ public sealed class AccountController(
             UpdatedAt = now,
         };
 
-        await using IDbContextTransaction transaction = await Db.Database.BeginTransactionAsync(cancellationToken);
+        await using IDbContextTransaction transaction = await db.Database.BeginTransactionAsync(cancellationToken);
 
         IdentityResult createResult = await userManager.CreateAsync(user, model.Password);
         if (!createResult.Succeeded)
@@ -177,8 +179,8 @@ public sealed class AccountController(
             UpdatedAt = now,
         };
 
-        Db.StudentProfiles.Add(profile);
-        await Db.SaveChangesAsync(cancellationToken);
+        db.StudentProfiles.Add(profile);
+        await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
         await signInManager.SignInAsync(user, isPersistent: true);
@@ -211,7 +213,7 @@ public sealed class AccountController(
         DateTime now = DateTime.UtcNow;
         demoUser.LastLoginAt = now;
         demoUser.UpdatedAt = now;
-        await Db.SaveChangesAsync(cancellationToken);
+        await db.SaveChangesAsync(cancellationToken);
 
         await signInManager.SignInAsync(demoUser, isPersistent: true);
         SetToastSuccess("Signed in as Demo Student (Rinaltra Nabasa Simanungkalit).");

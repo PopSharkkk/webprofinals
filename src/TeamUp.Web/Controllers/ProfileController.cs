@@ -1,23 +1,25 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TeamUp.Web.Services;
 using TeamUp.Web.ViewModels;
 
 namespace TeamUp.Web.Controllers;
 
-public sealed class ProfileController(FrontendMockDataService mockData) : TeamUpControllerBase(mockData)
+public sealed class ProfileController(
+    ITeamUpQueryService queryService,
+    IProfileService profileService) : TeamUpControllerBase(queryService)
 {
-    // TODO(Backend): Replace with EF Core student_profiles + student_skills query.
     [HttpGet("/Profile")]
     [HttpGet("/Profile/{id:int}")]
-    public IActionResult Index(int? id = null)
+    public async Task<IActionResult> Index(int? id = null, CancellationToken cancellationToken = default)
     {
         int? targetUserId = id ?? CurrentUserId;
         if (targetUserId is null)
         {
-            return RedirectToLogin("Sign in or use Quick Demo Sign-In to view your student profile.");
+            return Challenge();
         }
 
-        ProfileViewModel? model = MockData.GetProfile(targetUserId.Value, CurrentUserId);
+        ProfileViewModel? model = await QueryService.GetProfileAsync(targetUserId.Value, CurrentUserId, cancellationToken);
         if (model is null)
         {
             return NotFound();
@@ -26,16 +28,16 @@ public sealed class ProfileController(FrontendMockDataService mockData) : TeamUp
         return View(model);
     }
 
-    // TODO(Backend): Protect with [Authorize] and load editable student_profiles from EF Core.
+    [Authorize]
     [HttpGet("/Profile/Edit")]
-    public IActionResult Edit()
+    public async Task<IActionResult> Edit(CancellationToken cancellationToken)
     {
         if (CurrentUserId is null)
         {
-            return RedirectToLogin("Sign in or use Quick Demo Sign-In to edit your student profile.");
+            return Challenge();
         }
 
-        EditProfileViewModel? model = MockData.BuildEditProfileForm(CurrentUserId.Value);
+        EditProfileViewModel? model = await QueryService.BuildEditProfileFormAsync(CurrentUserId.Value, cancellationToken);
         if (model is null)
         {
             return NotFound();
@@ -44,29 +46,29 @@ public sealed class ProfileController(FrontendMockDataService mockData) : TeamUp
         return View(model);
     }
 
-    // TODO(Backend): Replace with EF Core update on student_profiles and student_skills.
+    [Authorize]
     [HttpPost("/Profile/Edit")]
     [ValidateAntiForgeryToken]
-    public IActionResult Edit(EditProfileViewModel model)
+    public async Task<IActionResult> Edit(EditProfileViewModel model, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(model);
 
         if (CurrentUserId is null)
         {
-            return RedirectToLogin("Sign in to save profile changes.");
+            return Challenge();
         }
 
         if (!ModelState.IsValid)
         {
-            MockData.PopulateEditProfileOptions(model);
+            await QueryService.PopulateEditProfileOptionsAsync(model, cancellationToken);
             return View(model);
         }
 
-        ServiceResult result = MockData.UpdateProfile(CurrentUserId.Value, model);
+        ServiceResult result = await profileService.UpdateProfileAsync(CurrentUserId.Value, model, cancellationToken);
         if (!result.Succeeded)
         {
             ModelState.AddModelError(string.Empty, result.Message);
-            MockData.PopulateEditProfileOptions(model);
+            await QueryService.PopulateEditProfileOptionsAsync(model, cancellationToken);
             return View(model);
         }
 

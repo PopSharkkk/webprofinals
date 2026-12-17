@@ -1,17 +1,15 @@
 using Microsoft.AspNetCore.Mvc;
-using TeamUp.Web.Data;
 using TeamUp.Web.Services;
 using TeamUp.Web.ViewModels;
 
 namespace TeamUp.Web.Controllers;
 
-public sealed class HomeController(FrontendMockDataService mockData, AppDbContext db) : TeamUpControllerBase(mockData, db)
+public sealed class HomeController(ITeamUpQueryService queryService) : TeamUpControllerBase(queryService)
 {
-    // TODO(Backend): Replace with EF Core query service for landing stats and featured squads.
     [HttpGet("/")]
-    public IActionResult Index()
+    public async Task<IActionResult> Index(CancellationToken cancellationToken)
     {
-        HomeViewModel model = MockData.GetHomeViewModel(CurrentUserId);
+        HomeViewModel model = await QueryService.GetHomeViewModelAsync(CurrentUserId, cancellationToken);
         return View(model);
     }
 

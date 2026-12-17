@@ -8,8 +8,8 @@ using TeamUp.Web.Services;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
-string configuredDbPath = Environment.GetEnvironmentVariable("DB_PATH")
-    ?? builder.Configuration["DB_PATH"]
+string configuredDbPath = builder.Configuration["DB_PATH"]
+    ?? Environment.GetEnvironmentVariable("DB_PATH")
     ?? Path.Combine("data", "teamup.db");
 
 string dbPath = Path.IsPathRooted(configuredDbPath)
@@ -62,8 +62,10 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.LoginPath = "/Account/Login";
 });
 
-// TODO(Backend): Replace FrontendMockDataService singleton with scoped EF Core services backed by AppDbContext.
-builder.Services.AddSingleton<FrontendMockDataService>();
+builder.Services.AddScoped<ITeamUpQueryService, TeamUpQueryService>();
+builder.Services.AddScoped<IPostService, PostService>();
+builder.Services.AddScoped<IMatchmakingService, MatchmakingService>();
+builder.Services.AddScoped<IProfileService, ProfileService>();
 builder.Services.AddControllersWithViews();
 
 WebApplication app = builder.Build();

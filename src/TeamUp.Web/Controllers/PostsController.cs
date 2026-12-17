@@ -1,38 +1,42 @@
 using System.Diagnostics.CodeAnalysis;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TeamUp.Web.Services;
 using TeamUp.Web.ViewModels;
 
 namespace TeamUp.Web.Controllers;
 
-public sealed class PostsController(FrontendMockDataService mockData) : TeamUpControllerBase(mockData)
+public sealed class PostsController(
+    ITeamUpQueryService queryService,
+    IPostService postService,
+    IMatchmakingService matchmakingService) : TeamUpControllerBase(queryService)
 {
-    // TODO(Backend): Replace with EF Core query service supporting search, category, skill, status filters, and pagination.
     [HttpGet("/Posts")]
-    public IActionResult Index(
+    public async Task<IActionResult> Index(
         [FromQuery(Name = "q")] string? searchQuery,
         [FromQuery] string? category,
         [FromQuery] string? skill,
         [FromQuery] string? status,
-        [FromQuery] int page = 1)
+        [FromQuery] int page = 1,
+        CancellationToken cancellationToken = default)
     {
-        PostListViewModel model = MockData.GetPostList(
+        PostListViewModel model = await QueryService.GetPostListAsync(
             CurrentUserId,
             searchQuery,
             category,
             skill,
             status,
             page,
-            FrontendMockDataService.DefaultPageSize);
+            TeamUpFormatting.DefaultPageSize,
+            cancellationToken);
 
         return View(model);
     }
 
-    // TODO(Backend): Replace with EF Core post detail query including roles and owner profile.
     [HttpGet("/Posts/Details/{id:int}")]
-    public IActionResult Details(int id)
+    public async Task<IActionResult> Details(int id, CancellationToken cancellationToken)
     {
-        PostDetailViewModel? model = MockData.GetPostDetail(id, CurrentUserId);
+        PostDetailViewModel? model = await QueryService.GetPostDetailAsync(id, CurrentUserId, cancellationToken);
         if (model is null)
         {
             return NotFound();
@@ -41,42 +45,37 @@ public sealed class PostsController(FrontendMockDataService mockData) : TeamUpCo
         return View(model);
     }
 
-    // TODO(Backend): Protect with [Authorize] once ASP.NET Core Identity auth replaces demo cookie session.
+    [Authorize]
     [HttpGet("/Posts/Create")]
-    public IActionResult Create()
+    public async Task<IActionResult> Create(CancellationToken cancellationToken)
     {
-        if (CurrentUserId is null)
-        {
-            return RedirectToLogin("Sign in or use Quick Demo Sign-In to post a new squad.");
-        }
-
-        PostFormViewModel model = MockData.BuildEmptyPostForm();
+        PostFormViewModel model = await QueryService.BuildEmptyPostFormAsync(cancellationToken);
         return View(model);
     }
 
-    // TODO(Backend): Replace with EF Core transactional create on project_posts, open_roles, and role_skills.
+    [Authorize]
     [HttpPost("/Posts/Create")]
     [ValidateAntiForgeryToken]
-    public IActionResult Create(PostFormViewModel model)
+    public async Task<IActionResult> Create(PostFormViewModel model, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(model);
 
         if (CurrentUserId is null)
         {
-            return RedirectToLogin("Sign in to publish a squad.");
+            return Challenge();
         }
 
         if (!ModelState.IsValid)
         {
-            MockData.PopulatePostFormOptions(model);
+            await QueryService.PopulatePostFormOptionsAsync(model, cancellationToken);
             return View(model);
         }
 
-        ServiceResult result = MockData.CreatePost(CurrentUserId.Value, model);
+        ServiceResult result = await postService.CreatePostAsync(CurrentUserId.Value, model, cancellationToken);
         if (!result.Succeeded || result.CreatedId is null)
         {
             SetToastError(result.Message);
-            MockData.PopulatePostFormOptions(model);
+            await QueryService.PopulatePostFormOptionsAsync(model, cancellationToken);
             return View(model);
         }
 
@@ -84,16 +83,16 @@ public sealed class PostsController(FrontendMockDataService mockData) : TeamUpCo
         return RedirectToAction(nameof(Details), new { id = result.CreatedId.Value });
     }
 
-    // TODO(Backend): Replace with EF Core owner-verified edit load.
+    [Authorize]
     [HttpGet("/Posts/Edit/{id:int}")]
-    public IActionResult Edit(int id)
+    public async Task<IActionResult> Edit(int id, CancellationToken cancellationToken)
     {
         if (CurrentUserId is null)
         {
-            return RedirectToLogin("Sign in to edit your squad.");
+            return Challenge();
         }
 
-        PostFormViewModel? model = MockData.BuildEditPostForm(id, CurrentUserId.Value);
+        PostFormViewModel? model = await QueryService.BuildEditPostFormAsync(id, CurrentUserId.Value, cancellationToken);
         if (model is null)
         {
             SetToastError("You can only edit squads that you lead.");
@@ -103,30 +102,30 @@ public sealed class PostsController(FrontendMockDataService mockData) : TeamUpCo
         return View(model);
     }
 
-    // TODO(Backend): Replace with EF Core owner-verified update.
+    [Authorize]
     [HttpPost("/Posts/Edit/{id:int}")]
     [ValidateAntiForgeryToken]
-    public IActionResult Edit(int id, PostFormViewModel model)
+    public async Task<IActionResult> Edit(int id, PostFormViewModel model, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(model);
 
         if (CurrentUserId is null)
         {
-            return RedirectToLogin("Sign in to update your squad.");
+            return Challenge();
         }
 
         model.Id = id;
         if (!ModelState.IsValid)
         {
-            MockData.PopulatePostFormOptions(model);
+            await QueryService.PopulatePostFormOptionsAsync(model, cancellationToken);
             return View(model);
         }
 
-        ServiceResult result = MockData.UpdatePost(id, CurrentUserId.Value, model);
+        ServiceResult result = await postService.UpdatePostAsync(id, CurrentUserId.Value, model, cancellationToken);
         if (!result.Succeeded)
         {
             SetToastError(result.Message);
-            MockData.PopulatePostFormOptions(model);
+            await QueryService.PopulatePostFormOptionsAsync(model, cancellationToken);
             return View(model);
         }
 
@@ -134,18 +133,18 @@ public sealed class PostsController(FrontendMockDataService mockData) : TeamUpCo
         return RedirectToAction(nameof(Details), new { id });
     }
 
-    // TODO(Backend): Replace with EF Core owner-verified delete on project_posts.
+    [Authorize]
     [HttpPost("/Posts/Delete/{id:int}")]
     [ValidateAntiForgeryToken]
     [SuppressMessage("Design", "CA1054:URI-like parameters should not be strings", Justification = "ASP.NET Core MVC local redirect URL parameter.")]
-    public IActionResult Delete(int id, string? returnUrl = null)
+    public async Task<IActionResult> Delete(int id, string? returnUrl = null, CancellationToken cancellationToken = default)
     {
         if (CurrentUserId is null)
         {
-            return RedirectToLogin("Sign in to manage your squads.");
+            return Challenge();
         }
 
-        ServiceResult result = MockData.DeletePost(id, CurrentUserId.Value);
+        ServiceResult result = await postService.DeletePostAsync(id, CurrentUserId.Value, cancellationToken);
         if (result.Succeeded)
         {
             SetToastSuccess(result.Message);
@@ -158,18 +157,18 @@ public sealed class PostsController(FrontendMockDataService mockData) : TeamUpCo
         return RedirectToLocalOrAction(returnUrl, nameof(DashboardController.Index), "Dashboard", new { tab = "squads" });
     }
 
-    // TODO(Backend): Replace with EF Core bookmarks toggle service.
+    [Authorize]
     [HttpPost("/Posts/ToggleBookmark/{id:int}")]
     [ValidateAntiForgeryToken]
     [SuppressMessage("Design", "CA1054:URI-like parameters should not be strings", Justification = "ASP.NET Core MVC local redirect URL parameter.")]
-    public IActionResult ToggleBookmark(int id, string? returnUrl = null)
+    public async Task<IActionResult> ToggleBookmark(int id, string? returnUrl = null, CancellationToken cancellationToken = default)
     {
         if (CurrentUserId is null)
         {
-            return RedirectToLogin("Sign in or use Quick Demo Sign-In to save squads to your bookmarks.");
+            return Challenge();
         }
 
-        ServiceResult result = MockData.ToggleBookmark(id, CurrentUserId.Value);
+        ServiceResult result = await matchmakingService.ToggleBookmarkAsync(id, CurrentUserId.Value, cancellationToken);
         if (result.Succeeded)
         {
             SetToastSuccess(result.Message);
@@ -182,16 +181,16 @@ public sealed class PostsController(FrontendMockDataService mockData) : TeamUpCo
         return RedirectToLocalOrAction(returnUrl, nameof(Details), "Posts", new { id });
     }
 
-    // TODO(Backend): Replace with EF Core join_requests insert honoring ux_join_requests_active.
+    [Authorize]
     [HttpPost("/Posts/Apply")]
     [ValidateAntiForgeryToken]
-    public IActionResult Apply(JoinRequestInputModel model)
+    public async Task<IActionResult> Apply(JoinRequestInputModel model, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(model);
 
         if (CurrentUserId is null)
         {
-            return RedirectToLogin("Sign in or use Quick Demo Sign-In to apply to an open role.");
+            return Challenge();
         }
 
         if (!ModelState.IsValid)
@@ -206,7 +205,7 @@ public sealed class PostsController(FrontendMockDataService mockData) : TeamUpCo
             return RedirectToAction(nameof(Details), new { id = model.ProjectPostId });
         }
 
-        ServiceResult result = MockData.SubmitJoinRequest(CurrentUserId.Value, model);
+        ServiceResult result = await matchmakingService.SubmitJoinRequestAsync(CurrentUserId.Value, model, cancellationToken);
         if (result.Succeeded)
         {
             SetToastSuccess(result.Message);
@@ -219,16 +218,16 @@ public sealed class PostsController(FrontendMockDataService mockData) : TeamUpCo
         return RedirectToAction(nameof(Details), new { id = model.ProjectPostId });
     }
 
-    // TODO(Backend): Replace with EF Core owner-verified insert on open_roles + role_skills.
+    [Authorize]
     [HttpPost("/Posts/AddRole/{postId:int}")]
     [ValidateAntiForgeryToken]
-    public IActionResult AddRole(int postId, OpenRoleInputModel model)
+    public async Task<IActionResult> AddRole(int postId, OpenRoleInputModel model, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(model);
 
         if (CurrentUserId is null)
         {
-            return RedirectToLogin("Sign in to manage squad roles.");
+            return Challenge();
         }
 
         if (!ModelState.IsValid)
@@ -243,7 +242,7 @@ public sealed class PostsController(FrontendMockDataService mockData) : TeamUpCo
             return RedirectToAction(nameof(Details), new { id = postId });
         }
 
-        ServiceResult result = MockData.AddRole(postId, CurrentUserId.Value, model);
+        ServiceResult result = await postService.AddRoleAsync(postId, CurrentUserId.Value, model, cancellationToken);
         if (result.Succeeded)
         {
             SetToastSuccess(result.Message);
@@ -256,17 +255,17 @@ public sealed class PostsController(FrontendMockDataService mockData) : TeamUpCo
         return RedirectToAction(nameof(Details), new { id = postId });
     }
 
-    // TODO(Backend): Replace with EF Core owner-verified delete on open_roles.
+    [Authorize]
     [HttpPost("/Posts/DeleteRole/{roleId:int}")]
     [ValidateAntiForgeryToken]
-    public IActionResult DeleteRole(int roleId)
+    public async Task<IActionResult> DeleteRole(int roleId, CancellationToken cancellationToken)
     {
         if (CurrentUserId is null)
         {
-            return RedirectToLogin("Sign in to manage squad roles.");
+            return Challenge();
         }
 
-        (ServiceResult result, int? postId) = MockData.DeleteRole(roleId, CurrentUserId.Value);
+        (ServiceResult result, int? postId) = await postService.DeleteRoleAsync(roleId, CurrentUserId.Value, cancellationToken);
         if (result.Succeeded)
         {
             SetToastSuccess(result.Message);
