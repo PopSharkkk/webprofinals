@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 namespace TeamUp.Web.Data;
 
 /// <summary>
-/// Ensures SQLite enforces foreign key constraints on every opened database connection.
+/// Ensures SQLite enforces foreign key constraints and busy_timeout on every opened database connection.
 /// </summary>
 public sealed class SqliteForeignKeysInterceptor : DbConnectionInterceptor
 {
@@ -13,7 +13,7 @@ public sealed class SqliteForeignKeysInterceptor : DbConnectionInterceptor
         ArgumentNullException.ThrowIfNull(connection);
 
         using DbCommand command = connection.CreateCommand();
-        command.CommandText = "PRAGMA foreign_keys = ON;";
+        command.CommandText = "PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;";
         command.ExecuteNonQuery();
     }
 
@@ -25,7 +25,7 @@ public sealed class SqliteForeignKeysInterceptor : DbConnectionInterceptor
         ArgumentNullException.ThrowIfNull(connection);
 
         await using DbCommand command = connection.CreateCommand();
-        command.CommandText = "PRAGMA foreign_keys = ON;";
+        command.CommandText = "PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;";
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
 }

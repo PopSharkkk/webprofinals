@@ -23,3 +23,6 @@ dotnet_diagnostic.CA2007.severity = none
 [tests/**/*.cs]
 # Standard xUnit naming convention uses underscores (Method_Scenario_Expected)
 dotnet_diagnostic.CA1707.severity = none
+
+[src/**/Migrations/*.cs]
+generated_code = true
