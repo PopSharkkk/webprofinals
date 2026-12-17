@@ -1,16 +1,29 @@
 using System.Diagnostics.CodeAnalysis;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
-using TeamUp.Web.Services;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
+using TeamUp.Web.Data;
+using TeamUp.Web.Domain;
 using TeamUp.Web.ViewModels;
+using SignInResult = Microsoft.AspNetCore.Identity.SignInResult;
 
 namespace TeamUp.Web.Controllers;
 
-public sealed class AccountController(FrontendMockDataService mockData) : TeamUpControllerBase(mockData)
+public sealed class AccountController(
+    UserManager<ApplicationUser> userManager,
+    SignInManager<ApplicationUser> signInManager,
+    AppDbContext db) : TeamUpControllerBase(db)
 {
     [HttpGet("/Account/Login")]
     [SuppressMessage("Design", "CA1054:URI-like parameters should not be strings", Justification = "ASP.NET Core MVC local redirect URL parameter.")]
     public IActionResult Login(string? returnUrl = null)
     {
+        if (User.Identity?.IsAuthenticated == true)
+        {
+            return RedirectToLocalOrAction(returnUrl, nameof(DashboardController.Index), "Dashboard");
+        }
+
         LoginViewModel model = new()
         {
             ReturnUrl = returnUrl,
@@ -19,10 +32,9 @@ public sealed class AccountController(FrontendMockDataService mockData) : TeamUp
         return View(model);
     }
 
-    // TODO(Backend): Replace with ASP.NET Core Identity SignInManager.PasswordSignInAsync.
     [HttpPost("/Account/Login")]
     [ValidateAntiForgeryToken]
-    public IActionResult Login(LoginViewModel model)
+    public async Task<IActionResult> Login(LoginViewModel model, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(model);
 
@@ -31,17 +43,49 @@ public sealed class AccountController(FrontendMockDataService mockData) : TeamUp
             return View(model);
         }
 
-        (ServiceResult result, int? userId) = MockData.Authenticate(model.EmailOrUsername, model.Password);
-        if (!result.Succeeded || userId is null)
+        string identifier = model.EmailOrUsername.Trim();
+        ApplicationUser? user = await userManager.FindByNameAsync(identifier)
+            ?? await userManager.FindByEmailAsync(identifier);
+
+        if (user is null)
         {
-            model.ErrorMessage = result.Message;
-            ModelState.AddModelError(string.Empty, result.Message);
+            model.ErrorMessage = "Invalid email/username or password.";
+            ModelState.AddModelError(string.Empty, model.ErrorMessage);
             return View(model);
         }
 
-        SignInDemoUser(userId.Value, model.RememberMe);
-        SetToastSuccess(result.Message);
+        SignInResult signInResult = await signInManager.PasswordSignInAsync(
+            user,
+            model.Password,
+            model.RememberMe,
+            lockoutOnFailure: true);
 
+        if (signInResult.IsLockedOut)
+        {
+            model.ErrorMessage = "Too many failed attempts. Please wait a minute and try again.";
+            ModelState.AddModelError(string.Empty, model.ErrorMessage);
+            return View(model);
+        }
+
+        if (!signInResult.Succeeded)
+        {
+            model.ErrorMessage = "Invalid email/username or password.";
+            ModelState.AddModelError(string.Empty, model.ErrorMessage);
+            return View(model);
+        }
+
+        DateTime now = DateTime.UtcNow;
+        user.LastLoginAt = now;
+        user.UpdatedAt = now;
+        await Db.SaveChangesAsync(cancellationToken);
+
+        string displayName = await Db.StudentProfiles
+            .AsNoTracking()
+            .Where(p => p.UserId == user.Id)
+            .Select(p => p.FullName)
+            .FirstOrDefaultAsync(cancellationToken) ?? user.UserName ?? "Student";
+
+        SetToastSuccess($"Welcome back, {displayName}.");
         return RedirectToLocalOrAction(model.ReturnUrl, nameof(DashboardController.Index), "Dashboard");
     }
 
@@ -49,6 +93,11 @@ public sealed class AccountController(FrontendMockDataService mockData) : TeamUp
     [SuppressMessage("Design", "CA1054:URI-like parameters should not be strings", Justification = "ASP.NET Core MVC local redirect URL parameter.")]
     public IActionResult Register(string? returnUrl = null)
     {
+        if (User.Identity?.IsAuthenticated == true)
+        {
+            return RedirectToLocalOrAction(returnUrl, nameof(DashboardController.Index), "Dashboard");
+        }
+
         RegisterViewModel model = new()
         {
             ReturnUrl = returnUrl,
@@ -58,10 +107,9 @@ public sealed class AccountController(FrontendMockDataService mockData) : TeamUp
         return View(model);
     }
 
-    // TODO(Backend): Replace with ASP.NET Core Identity UserManager.CreateAsync + student_profiles creation.
     [HttpPost("/Account/Register")]
     [ValidateAntiForgeryToken]
-    public IActionResult Register(RegisterViewModel model)
+    public async Task<IActionResult> Register(RegisterViewModel model, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(model);
 
@@ -70,38 +118,110 @@ public sealed class AccountController(FrontendMockDataService mockData) : TeamUp
             return View(model);
         }
 
-        (ServiceResult result, int? userId) = MockData.Register(model);
-        if (!result.Succeeded || userId is null)
+        string username = model.Username.Trim();
+        string email = model.Email.Trim();
+        string? nrp = NormalizeOptionalText(model.Nrp);
+
+        if (await userManager.FindByNameAsync(username) is not null)
         {
-            ModelState.AddModelError(string.Empty, result.Message);
+            ModelState.AddModelError(nameof(model.Username), "That username is already taken.");
             return View(model);
         }
 
-        SignInDemoUser(userId.Value, rememberMe: true);
-        SetToastSuccess(result.Message);
+        if (await userManager.FindByEmailAsync(email) is not null)
+        {
+            ModelState.AddModelError(nameof(model.Email), "That email address is already registered.");
+            return View(model);
+        }
+
+        if (nrp is not null && await Db.StudentProfiles.AsNoTracking().AnyAsync(p => p.Nrp == nrp, cancellationToken))
+        {
+            ModelState.AddModelError(nameof(model.Nrp), "That NRP is already registered to another student profile.");
+            return View(model);
+        }
+
+        DateTime now = DateTime.UtcNow;
+        ApplicationUser user = new()
+        {
+            UserName = username,
+            Email = email,
+            EmailConfirmed = true,
+            LastLoginAt = now,
+            CreatedAt = now,
+            UpdatedAt = now,
+        };
+
+        await using IDbContextTransaction transaction = await Db.Database.BeginTransactionAsync(cancellationToken);
+
+        IdentityResult createResult = await userManager.CreateAsync(user, model.Password);
+        if (!createResult.Succeeded)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            foreach (IdentityError error in createResult.Errors)
+            {
+                ModelState.AddModelError(string.Empty, error.Description);
+            }
+
+            return View(model);
+        }
+
+        StudentProfile profile = new()
+        {
+            UserId = user.Id,
+            FullName = model.FullName.Trim(),
+            Nrp = nrp,
+            Major = NormalizeOptionalText(model.Major),
+            BatchYear = model.BatchYear,
+            IsOpenToTeam = true,
+            CreatedAt = now,
+            UpdatedAt = now,
+        };
+
+        Db.StudentProfiles.Add(profile);
+        await Db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        await signInManager.SignInAsync(user, isPersistent: true);
+        SetToastSuccess($"Account created. Welcome to TeamUp, {profile.FullName}.");
 
         return RedirectToLocalOrAction(model.ReturnUrl, nameof(DashboardController.Index), "Dashboard");
     }
 
-    // TODO(Backend): Replace with ASP.NET Core Identity SignInManager.SignOutAsync.
     [HttpPost("/Account/Logout")]
     [ValidateAntiForgeryToken]
-    public IActionResult Logout()
+    public async Task<IActionResult> Logout()
     {
-        SignOutDemoUser();
+        await signInManager.SignOutAsync();
         SetToastInfo("You have been signed out.");
         return RedirectToAction(nameof(HomeController.Index), "Home");
     }
 
-    // TODO(Backend): Remove or gate to Development environment once real Identity seeding is complete.
     [HttpPost("/Account/DemoLogin")]
     [ValidateAntiForgeryToken]
     [SuppressMessage("Design", "CA1054:URI-like parameters should not be strings", Justification = "ASP.NET Core MVC local redirect URL parameter.")]
-    public IActionResult DemoLogin(string? returnUrl = null)
+    public async Task<IActionResult> DemoLogin(string? returnUrl = null, CancellationToken cancellationToken = default)
     {
-        SignInDemoUser(FrontendMockDataService.DefaultDemoUserId, rememberMe: true);
+        ApplicationUser? demoUser = await userManager.FindByNameAsync("rinaltra");
+        if (demoUser is null)
+        {
+            SetToastError("Demo account is not available.");
+            return RedirectToAction(nameof(Login), new { returnUrl });
+        }
+
+        DateTime now = DateTime.UtcNow;
+        demoUser.LastLoginAt = now;
+        demoUser.UpdatedAt = now;
+        await Db.SaveChangesAsync(cancellationToken);
+
+        await signInManager.SignInAsync(demoUser, isPersistent: true);
         SetToastSuccess("Signed in as Demo Student (Rinaltra Nabasa Simanungkalit).");
 
         return RedirectToLocalOrAction(returnUrl, nameof(DashboardController.Index), "Dashboard");
+    }
+
+    private static string? NormalizeOptionalText(string? value)
+    {
+        string? trimmed = value?.Trim();
+        return string.IsNullOrWhiteSpace(trimmed) ? null : trimmed;
     }
 }

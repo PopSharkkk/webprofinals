@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using TeamUp.Web.Data;
@@ -6,14 +8,31 @@ using TeamUp.Web.Services;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
-string dbPath = Environment.GetEnvironmentVariable("DB_PATH")
+string configuredDbPath = Environment.GetEnvironmentVariable("DB_PATH")
+    ?? builder.Configuration["DB_PATH"]
     ?? Path.Combine("data", "teamup.db");
+
+string dbPath = Path.IsPathRooted(configuredDbPath)
+    ? configuredDbPath
+    : Path.GetFullPath(configuredDbPath, builder.Environment.ContentRootPath);
 
 string? dbDirectory = Path.GetDirectoryName(dbPath);
 if (!string.IsNullOrWhiteSpace(dbDirectory))
 {
     Directory.CreateDirectory(dbDirectory);
 }
+
+string keysDirectory = Path.Combine(dbDirectory ?? builder.Environment.ContentRootPath, "keys");
+Directory.CreateDirectory(keysDirectory);
+
+builder.Services.AddDataProtection()
+    .PersistKeysToFileSystem(new DirectoryInfo(keysDirectory))
+    .SetApplicationName("TeamUp");
+
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+});
 
 builder.Services.AddSingleton<SqliteForeignKeysInterceptor>();
 builder.Services.AddDbContext<AppDbContext>((serviceProvider, options) =>
@@ -39,6 +58,7 @@ builder.Services.ConfigureApplicationCookie(options =>
 {
     options.Cookie.HttpOnly = true;
     options.Cookie.SameSite = SameSiteMode.Lax;
+    options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
     options.LoginPath = "/Account/Login";
 });
 
@@ -49,6 +69,8 @@ builder.Services.AddControllersWithViews();
 WebApplication app = builder.Build();
 
 await DbSeeder.EnsureInitializedAsync(app.Services);
+
+app.UseForwardedHeaders();
 
 if (!app.Environment.IsDevelopment())
 {
