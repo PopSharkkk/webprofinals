@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="refresh" content="5" />
+  <title>Updating - TeamUp</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none'%3E%3Crect width='32' height='32' rx='8' fill='%23111111'/%3E%3Cg transform='translate(6 6)' stroke='%23ffffff' fill='%23ffffff'%3E%3Crect x='2.5' y='2.5' width='6.25' height='6.25' rx='1.5' stroke='none'/%3E%3Crect x='11.25' y='2.5' width='6.25' height='6.25' rx='1.5' fill='none' stroke-width='1.75'/%3E%3Crect x='2.5' y='11.25' width='6.25' height='6.25' rx='1.5' fill='none' stroke-width='1.75'/%3E%3Crect x='11.25' y='11.25' width='6.25' height='6.25' rx='1.5' stroke='none'/%3E%3C/g%3E%3C/svg%3E" />
+  <script>
+    (function () {
+      try {
+        const saved = localStorage.getItem("theme");
+        const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        if (saved === "dark" || (!saved && prefersDark)) {
+          document.documentElement.classList.add("dark");
+        }
+      } catch (_) {}
+    })();
+  </script>
+  <style>
+    :root {
+      color-scheme: light;
+      --cal-canvas: #fafafa;
+      --cal-surface: #ffffff;
+      --cal-border: #e5e5e5;
+      --cal-ink: #111111;
+      --cal-ink-muted: #5c5c5c;
+      --cal-cta-bg: #111111;
+      --cal-cta-hover: #262626;
+      --cal-cta-fg: #ffffff;
+      --cal-grid-dot: rgba(17, 17, 17, 0.09);
+      --cal-shadow: 0 1px 3px rgba(0, 0, 0, 0.04), 0 12px 32px -16px rgba(0, 0, 0, 0.08);
+    }
+
+    .dark {
+      color-scheme: dark;
+      --cal-canvas: #0a0a0a;
+      --cal-surface: #121212;
+      --cal-border: #262626;
+      --cal-ink: #fafafa;
+      --cal-ink-muted: #a3a3a3;
+      --cal-cta-bg: #fafafa;
+      --cal-cta-hover: #e5e5e5;
+      --cal-cta-fg: #0a0a0a;
+      --cal-grid-dot: rgba(255, 255, 255, 0.09);
+      --cal-shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 18px 40px -20px rgba(0, 0, 0, 0.75);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background-color: var(--cal-canvas);
+      background-image: radial-gradient(var(--cal-grid-dot) 1px, transparent 1px);
+      background-size: 20px 20px;
+      color: var(--cal-ink);
+      font-family: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 440px;
+      background: var(--cal-surface);
+      border: 1px solid var(--cal-border);
+      border-radius: 16px;
+      padding: 32px;
+      box-shadow: var(--cal-shadow);
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 24px;
+    }
+
+    .brand-mark {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      background: var(--cal-cta-bg);
+      color: var(--cal-cta-fg);
+    }
+
+    .brand-name {
+      font-family: "Plus Jakarta Sans", "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 10px;
+      border-radius: 9999px;
+      border: 1px solid var(--cal-border);
+      font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--cal-ink-muted);
+      margin-bottom: 14px;
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 9999px;
+      background: #10b981;
+      animation: pulse 1.6s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.35; }
+    }
+
+    h1 {
+      font-family: "Plus Jakarta Sans", "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      line-height: 1.25;
+      margin-bottom: 10px;
+    }
+
+    p {
+      font-size: 14px;
+      line-height: 1.6;
+      color: var(--cal-ink-muted);
+      margin-bottom: 24px;
+    }
+
+    button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 38px;
+      padding: 0 16px;
+      border: 0;
+      border-radius: 9999px;
+      background: var(--cal-cta-bg);
+      color: var(--cal-cta-fg);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 150ms ease;
+    }
+
+    button:hover {
+      background: var(--cal-cta-hover);
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 20 20" fill="none">
+          <rect x="2.5" y="2.5" width="6.25" height="6.25" rx="1.5" fill="currentColor" />
+          <rect x="11.25" y="2.5" width="6.25" height="6.25" rx="1.5" stroke="currentColor" stroke-width="1.75" />
+          <rect x="2.5" y="11.25" width="6.25" height="6.25" rx="1.5" stroke="currentColor" stroke-width="1.75" />
+          <rect x="11.25" y="11.25" width="6.25" height="6.25" rx="1.5" fill="currentColor" />
+        </svg>
+      </span>
+      <span class="brand-name">TeamUp</span>
+    </div>
+
+    <div class="pill">
+      <span class="dot" aria-hidden="true"></span>
+      <span>Deploying update</span>
+    </div>
+
+    <h1>TeamUp is updating</h1>
+    <p>We&rsquo;re rolling out a new version. This page refreshes automatically in a few seconds.</p>
+
+    <button type="button" onclick="location.reload()">Refresh now</button>
+  </main>
+</body>
+</html>

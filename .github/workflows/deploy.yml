@@ -66,15 +66,11 @@ jobs:
           MONSTERASP_SFTP_USER: ${{ secrets.MONSTERASP_SFTP_USER }}
           LFTP_PASSWORD: ${{ secrets.MONSTERASP_SFTP_PASSWORD }}
         run: |
-          cat <<'EOF' > app_offline.htm
-          <!doctype html><html><body><h1>Updating TeamUp...</h1><p>Back in a few seconds.</p></body></html>
-          EOF
-
           lftp --env-password -u "$MONSTERASP_SFTP_USER" "sftp://$MONSTERASP_SFTP_HOST" <<'LFTP'
           set sftp:auto-confirm yes
           set net:max-retries 2
           set net:timeout 20
-          put app_offline.htm -o /wwwroot/app_offline.htm
+          put scripts/app_offline.htm -o /wwwroot/app_offline.htm
           bye
           LFTP
 
