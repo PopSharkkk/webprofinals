@@ -12,22 +12,22 @@ Hackathon and competition teammate finder for students (hackathons, Gemastik, PK
 
 **Authentication**
 
-- [ ] Register, login, logout (ASP.NET Core Identity + cookies)
+- [x] Register, login, logout (ASP.NET Core Identity + cookies)
 
 **Core CRUD**
 
-- [ ] Student skill profiles (bio, skills/tags, portfolio links)
-- [ ] Competition / project posts (create, list, filter, edit, close/delete)
-- [ ] Open roles per post (add, edit, slot tracking, delete)
-- [ ] Join requests (apply to a role, accept/reject/withdraw)
-- [ ] Bookmarks (save/unsave posts)
+- [x] Student skill profiles (bio, skills/tags, portfolio links)
+- [x] Competition / project posts (create, list, filter, edit, close/delete)
+- [x] Open roles per post (add, edit, slot tracking, delete)
+- [x] Join requests (apply to a role, accept/reject/withdraw)
+- [x] Bookmarks (save/unsave posts)
 
 ## Todo
 
 - [x] Project scaffold, tooling, CI, Docker
 - [x] Design CDM and PDM in RedGate, export diagrams + SQL to `docs/`
-- [ ] Lock in EF Core entities and initial schema migration
-- [ ] Feature implementation and integration tests
+- [x] Lock in EF Core entities and initial schema migration
+- [x] Feature implementation and integration tests
 - [ ] Responsive check (phone, tablet, laptop)
 - [ ] Deploy
 - [ ] Report

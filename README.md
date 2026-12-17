@@ -54,8 +54,8 @@ The data models and generated SQLite DDL are in [`docs/`](docs):
 With Docker:
 
 ```bash
-git clone https://github.com/PopSharkkk/webpro-finals.git
-cd webpro-finals
+git clone https://github.com/PopSharkkk/webprofinals.git
+cd webprofinals
 docker compose up --build
 ```
 
@@ -82,11 +82,15 @@ scripts/smoke.sh http://localhost:8080
 
 GitHub Actions runs `scripts/ci.sh` on every push to `main` and on every pull request.
 
+## Deployment
+
+Hosted on MonsterASP.NET (.NET 10 on IIS, persistent SQLite storage). See [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) for build, publish, and HTTPS setup steps.
+
 ## Project structure
 
 ```text
 src/TeamUp.Web/
-  Domain/           [Backend]  Entities (expanded once CDM/PDM is finalized)
+  Domain/           [Backend]  EF Core entities matching the PDM schema
   Data/             [Backend]  AppDbContext, SQLite config, seeder
   Services/         [Backend]  Business rules, validation, ownership checks
   Controllers/      [Backend]  HTTP controllers
