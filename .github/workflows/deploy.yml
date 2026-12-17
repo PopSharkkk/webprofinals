@@ -1,0 +1,111 @@
+name: deploy
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Setup Node
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Run CI checks (format, CSS, build, tests)
+        run: ./scripts/ci.sh
+
+      - name: Publish Release
+        run: |
+          dotnet publish src/TeamUp.Web/TeamUp.Web.csproj -c Release --no-build -o publish
+          rm -rf publish/data
+
+      - name: Validate SFTP secrets
+        env:
+          MONSTERASP_SFTP_HOST: ${{ secrets.MONSTERASP_SFTP_HOST }}
+          MONSTERASP_SFTP_USER: ${{ secrets.MONSTERASP_SFTP_USER }}
+          MONSTERASP_SFTP_PASSWORD: ${{ secrets.MONSTERASP_SFTP_PASSWORD }}
+        run: |
+          missing=0
+          for var in MONSTERASP_SFTP_HOST MONSTERASP_SFTP_USER MONSTERASP_SFTP_PASSWORD; do
+            if [ -z "${!var:-}" ]; then
+              echo "::error::Missing required repository secret: $var"
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+      - name: Install lftp
+        run: sudo apt-get update && sudo apt-get install -y lftp
+
+      - name: Upload to MonsterASP.NET via SFTP
+        env:
+          MONSTERASP_SFTP_HOST: ${{ secrets.MONSTERASP_SFTP_HOST }}
+          MONSTERASP_SFTP_USER: ${{ secrets.MONSTERASP_SFTP_USER }}
+          LFTP_PASSWORD: ${{ secrets.MONSTERASP_SFTP_PASSWORD }}
+        run: |
+          cat <<'EOF' > app_offline.htm
+          <!doctype html><html><body><h1>Updating TeamUp...</h1><p>Back in a few seconds.</p></body></html>
+          EOF
+
+          lftp --env-password -u "$MONSTERASP_SFTP_USER" "sftp://$MONSTERASP_SFTP_HOST" <<'LFTP'
+          set sftp:auto-confirm yes
+          set net:max-retries 2
+          set net:timeout 20
+          put app_offline.htm -o /wwwroot/app_offline.htm
+          bye
+          LFTP
+
+          sleep 3
+
+          lftp --env-password -u "$MONSTERASP_SFTP_USER" "sftp://$MONSTERASP_SFTP_HOST" <<'LFTP'
+          set sftp:auto-confirm yes
+          set net:max-retries 2
+          set net:timeout 20
+          mirror -R --delete --verbose --exclude '^data/' --exclude '^logs/' --exclude '^app_offline\.htm$' ./publish /wwwroot
+          bye
+          LFTP
+
+      - name: Remove app_offline.htm
+        if: always() && env.MONSTERASP_SFTP_HOST != '' && env.MONSTERASP_SFTP_USER != '' && env.LFTP_PASSWORD != ''
+        env:
+          MONSTERASP_SFTP_HOST: ${{ secrets.MONSTERASP_SFTP_HOST }}
+          MONSTERASP_SFTP_USER: ${{ secrets.MONSTERASP_SFTP_USER }}
+          LFTP_PASSWORD: ${{ secrets.MONSTERASP_SFTP_PASSWORD }}
+        run: |
+          lftp --env-password -u "$MONSTERASP_SFTP_USER" "sftp://$MONSTERASP_SFTP_HOST" <<'LFTP'
+          set sftp:auto-confirm yes
+          set net:max-retries 2
+          set net:timeout 20
+          rm -f /wwwroot/app_offline.htm
+          bye
+          LFTP
+
+      - name: Smoke check live site
+        env:
+          DEPLOY_URL: ${{ vars.DEPLOY_URL }}
+        run: |
+          sleep 5
+          ./scripts/smoke.sh "${DEPLOY_URL:-http://teamup.flyasp.net}"

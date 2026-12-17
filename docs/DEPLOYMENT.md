@@ -25,10 +25,26 @@ The `publish/` folder contains the compiled app, `wwwroot/css/app.css`, and `web
 
 Authentication cookies use `CookieSecurePolicy.SameAsRequest` with forwarded headers enabled (`X-Forwarded-For`, `X-Forwarded-Proto`), so login works over HTTP right after upload. Once the site is live on your `*.runasp.net` domain, request the free Let's Encrypt SSL certificate from the MonsterASP control panel (requires a support ticket review).
 
+## Automated deployment (GitHub Actions)
+
+Pushes to `main` (and manual **Actions → deploy → Run workflow** triggers) automatically build and deploy to MonsterASP.NET via [`.github/workflows/deploy.yml`](../.github/workflows/deploy.yml).
+
+Add these **Repository secrets** in GitHub (**Settings → Secrets and variables → Actions**):
+
+- `MONSTERASP_SFTP_HOST`: SFTP server hostname from MonsterASP **Overview → FTP / SFTP access** (e.g. `site118851.siteasp.net`)
+- `MONSTERASP_SFTP_USER`: SFTP login username (e.g. `site118851`)
+- `MONSTERASP_SFTP_PASSWORD`: SFTP password from MonsterASP
+
+Optional **Repository variable**:
+
+- `DEPLOY_URL`: Smoke-check URL (defaults to `http://teamup.flyasp.net`; update to `https://teamup.flyasp.net` once SSL is active).
+
+The workflow uploads `app_offline.htm` so IIS releases DLL locks, mirrors `publish/` to `/wwwroot` while excluding `data/` and `logs/`, removes `app_offline.htm`, and runs `scripts/smoke.sh`.
+
 ## Smoke check
 
 After uploading, verify the health endpoint and home page:
 
 ```bash
-scripts/smoke.sh https://<your-site>.runasp.net
+scripts/smoke.sh http://teamup.flyasp.net
 ```
