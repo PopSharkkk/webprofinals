@@ -22,6 +22,12 @@
   int advancedCount = Model.Skills.Count(s => string.Equals(s.Proficiency, "advanced", StringComparison.OrdinalIgnoreCase));
   int intermediateCount = Model.Skills.Count(s => string.Equals(s.Proficiency, "intermediate", StringComparison.OrdinalIgnoreCase));
   int beginnerCount = Model.Skills.Count(s => string.Equals(s.Proficiency, "beginner", StringComparison.OrdinalIgnoreCase));
+
+  ViewData["OgType"] = "profile";
+  string rawBio = string.IsNullOrWhiteSpace(Model.Bio)
+    ? $"{Model.FullName} ({academicMeta}) on TeamUp."
+    : string.Join(" ", Model.Bio.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+  ViewData["Description"] = rawBio.Length > 160 ? $"{rawBio[..157]}..." : rawBio;
 }
 
 <div class="space-y-6">

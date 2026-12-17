@@ -1,6 +1,9 @@
 @model PostDetailViewModel
 @{
   ViewData["Title"] = Model.Title;
+  ViewData["OgType"] = "article";
+  string rawSummary = string.Join(" ", Model.Description.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+  ViewData["Description"] = rawSummary.Length > 160 ? $"{rawSummary[..157]}..." : rawSummary;
 
   string returnUrl = $"{Context.Request.Path}{Context.Request.QueryString}";
   bool isPostOpen = string.Equals(Model.Status, "open", StringComparison.OrdinalIgnoreCase);

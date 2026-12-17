@@ -3,6 +3,12 @@
   string fullTitle = string.IsNullOrWhiteSpace(pageTitle)
     ? "TeamUp - Competition Squad Finder"
     : $"{pageTitle} - TeamUp";
+  string pageDescription = ViewData["Description"] as string
+    ?? "Find hackathon, GEMASTIK, PKM, and course project teammates with clear open role slots.";
+  string ogType = ViewData["OgType"] as string ?? "website";
+  string baseUrl = $"{Context.Request.Scheme}://{Context.Request.Host}";
+  string canonicalUrl = $"{baseUrl}{Context.Request.Path}";
+  string ogImageUrl = $"{baseUrl}/images/og-card.png";
   bool isFullBleed = ViewData["FullBleed"] is bool fullBleed && fullBleed;
 }
 <!DOCTYPE html>
@@ -11,9 +17,26 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>@fullTitle</title>
-  <meta name="description" content="Find hackathon, GEMASTIK, PKM, and course project teammates with clear open role slots." />
+  <meta name="description" content="@pageDescription" />
+  <meta name="theme-color" content="#fafafa" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)" />
+  <link rel="canonical" href="@canonicalUrl" />
   <link rel="icon" type="image/svg+xml" href="~/favicon.svg" asp-append-version="true" />
   <link rel="icon" href="~/favicon.ico" sizes="32x32" />
+  <link rel="apple-touch-icon" sizes="180x180" href="~/apple-touch-icon.png" />
+  <meta property="og:site_name" content="TeamUp" />
+  <meta property="og:type" content="@ogType" />
+  <meta property="og:title" content="@fullTitle" />
+  <meta property="og:description" content="@pageDescription" />
+  <meta property="og:url" content="@canonicalUrl" />
+  <meta property="og:image" content="@ogImageUrl" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="TeamUp - Competition Squad Finder" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="@fullTitle" />
+  <meta name="twitter:description" content="@pageDescription" />
+  <meta name="twitter:image" content="@ogImageUrl" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
