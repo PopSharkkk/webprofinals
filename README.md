@@ -4,6 +4,9 @@ A teammate finder for students looking for partners in hackathons, Gemastik, PKM
 
 Built with ASP.NET Core MVC for EF234301 Web Programming (D) Finals, Informatics, Institut Teknologi Sepuluh Nopember.
 
+- **Live Website:** [https://teamup.flyasp.net/](https://teamup.flyasp.net/)
+- **Documents:** [Final Exam Report (`docs/Report.pdf`)](docs/Report.pdf) · [Academic Integrity Declaration (`docs/Declaration.pdf`)](docs/Declaration.pdf)
+
 ## Team
 
 | NRP        | Name                           | Focus    | GitHub                                                       |
@@ -84,7 +87,7 @@ GitHub Actions runs `scripts/ci.sh` on every push to `main` and on every pull re
 
 ## Deployment
 
-Hosted on MonsterASP.NET (.NET 10 on IIS, persistent SQLite storage). See [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) for build, publish, and HTTPS setup steps.
+Live at **[https://teamup.flyasp.net/](https://teamup.flyasp.net/)** — hosted on MonsterASP.NET (.NET 10 on IIS, persistent SQLite storage). See [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) for build, publish, and HTTPS setup steps.
 
 ## Project structure
 
